@@ -1,0 +1,16 @@
+directories:
+  output: dist
+  buildResources: build
+appId: com.yjstudio.recibooth
+productName: ReciBooth
+files:
+  - filter:
+      - main.js
+      - preload.js
+      - mxw01-printer.js
+      - ble-printer-ui.js
+      - index.html
+win:
+  icon: icon.ico
+  target: nsis
+electronVersion: 40.10.6

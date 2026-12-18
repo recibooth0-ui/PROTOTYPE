@@ -1,0 +1,29 @@
+{
+  "name": "recibooth",
+  "version": "1.0.0",
+  "description": "ReciBooth by YJStudio",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^40.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.yjstudio.recibooth",
+    "productName": "ReciBooth",
+    "files": [
+      "main.js",
+      "preload.js",
+      "mxw01-printer.js",
+      "ble-printer-ui.js",
+      "index.html"
+    ],
+    "win": {
+      "icon": "icon.ico",
+      "target": "nsis"
+    }
+  }
+}
