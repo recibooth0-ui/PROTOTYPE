@@ -705,8 +705,8 @@ h2{font-size:clamp(22px,2.6vw,34px);font-weight:600;letter-spacing:-.005em;line-
 
 /* ---------- wall photo cards (default placeholders + user cards from Settings) ---------- */
 #yjst1 .y-par{z-index:1;transform:none}
-#yjst1 #mcU{left:calc(50% - 570px);top:178px;right:auto;width:168px}
-#yjst1 #mcL{left:calc(50% + 402px);top:246px;right:auto;width:160px}
+#yjst1 #mcU{left:calc(50% - 430px);top:190px;right:auto;width:240px}
+#yjst1 #mcL{left:calc(50% + 190px);top:230px;right:auto;width:232px}
 #yjst1 .y-fl,.scr.on #yjst1 .y-fl{animation:none}
 #yjst1 .y-strip{--h:86px;padding:11px 11px 7px;gap:8px;background:#fafafa;border-radius:2px;
  box-shadow:0 1px 0 #ffffff inset,0 2px 4px rgba(0,0,0,.45),0 22px 34px rgba(0,0,0,.5)}
@@ -746,8 +746,8 @@ h2{font-size:clamp(22px,2.6vw,34px);font-weight:600;letter-spacing:-.005em;line-
 
 /* ---------- portrait / tablet / kiosk-upright ---------- */
 .yj-port #yjst1 .rb-machine{top:92px}
-.yj-port #yjst1 #mcU{left:-14px;top:36%;width:112px!important}
-.yj-port #yjst1 #mcL{left:auto;right:-14px;top:54%;width:112px!important}
+.yj-port #yjst1 #mcU{left:-34px;top:40%;width:160px!important}
+.yj-port #yjst1 #mcL{left:auto;right:-34px;top:58%;width:160px!important}
 .yj-port #yjst1 .y-strip{--h:50px;padding:8px 8px 5px;gap:6px}
 .yj-port #yjst1 #mGear{transform:scale(1.3);transform-origin:top right}
 .yj-port #yjst1 .rb-items{font-size:1.15em}
@@ -767,8 +767,8 @@ h2{font-size:clamp(22px,2.6vw,34px);font-weight:600;letter-spacing:-.005em;line-
 #menu .mph[data-i="6"]{background-image:var(--mp6)}#menu .mph[data-i="7"]{background-image:var(--mp7)}
 #menu .mph[data-i="8"]{background-image:var(--mp8)}#menu .mph[data-i="9"]{background-image:var(--mp9)}#menu .mph[data-i="10"]{background-image:var(--mp10)}
 #menu .mph[data-i="8"],#menu .mph[data-i="9"],#menu .mph[data-i="10"]{background-position:50% 45%}
-#yjst1 .y-strip{--h:96px}
-.yj-port #yjst1 .y-strip{--h:66px}
+#yjst1 .y-strip{--h:132px}
+.yj-port #yjst1 .y-strip{--h:94px}
 #mpSet .mpg{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 4px}
 #mpSet .mpc{width:84px;display:flex;flex-direction:column;gap:5px;align-items:stretch}
 #mpSet .mpc img{width:84px;height:88px;object-fit:cover;object-position:50% 28%;border-radius:8px;display:block;background:#161616}
@@ -776,6 +776,38 @@ h2{font-size:clamp(22px,2.6vw,34px);font-weight:600;letter-spacing:-.005em;line-
 #mpSet .mpc.w,#mpSet .mpc.w img{width:122px}
 #mpSet .mpc.w img{object-position:50% 45%}
 #mpSet .mpc .btn{padding:6px 4px;font-size:11px;text-align:center;justify-content:center}
+</style>
+<style id="menuWhiteCss">
+/* Main menu: plain white background, black accents */
+#menu,#menu #yjst1{background:#ffffff}
+#menu #yjst1{box-shadow:none}
+#menu #yjst1::before,#menu #yjst1::after{display:none}
+#menu .rb-printer{filter:drop-shadow(0 .4em .6em rgba(0,0,0,.2))}
+#menu .rb-sheet{filter:drop-shadow(0 0 1px #000000) drop-shadow(0 .6em 1em rgba(0,0,0,.14))}
+/* Receipt hangs free, with its torn end visible */
+#menu #yjst1 .rb-sheet{min-height:0;transform-origin:50% 0}
+#menu #yjst1 .rb-body{padding-top:3.6em}
+#menu #yjst1 .rb-prev{flex:none;height:9em;min-height:0}
+#menu #yjst1 .rb-grow{flex:none;min-height:.8em}
+#menu #yjst1 .rb-foot{padding-bottom:1.8em}
+@keyframes rb-feed{from{transform:translateY(-101%)}to{transform:translateY(0)}}
+#menu.on #yjst1 .rb-sheet{animation:rb-feed 1.4s cubic-bezier(.25,.1,.7,.9) .1s both}
+#menu #yjst1 #mcU .y-strip{--r:-12deg!important}
+#menu #yjst1 #mcL .y-strip{--r:12deg!important}
+#menu.on #yjst1 #mcU .y-strip{animation-delay:.15s}
+#menu.on #yjst1 #mcL .y-strip{animation-delay:.3s}
+#menu.on #yjst1 .rb-s1,#menu.on #yjst1 .rb-s2{animation-duration:1.4s;animation-delay:.1s}
+</style>
+<style id="kdFeedCss">
+#kdFeed{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqh;container-type:size;background:#8a8a8a url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27220%27%20height%3D%27360%27%3E%3Cfilter%20id%3D%27g%27%20x%3D%270%27%20y%3D%270%27%20width%3D%27100%25%27%20height%3D%27100%25%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.11%20.006%27%20numOctaves%3D%273%27%20seed%3D%277%27%20stitchTiles%3D%27stitch%27/%3E%3CfeColorMatrix%20values%3D%270%200%200%200%200%200%200%200%200%200%200%200%200%200%200%202.6%200%200%200%20-.95%27/%3E%3C/filter%3E%3Crect%20width%3D%27220%27%20height%3D%27360%27%20fill%3D%27%23a8a8a8%27/%3E%3Cpath%20d%3D%27M110%200L220%20180L110%20360L0%20180Z%27%20fill%3D%27%235a5a5a%27%20stroke%3D%27%232e2e2e%27%20stroke-width%3D%273%27/%3E%3Crect%20width%3D%27220%27%20height%3D%27360%27%20filter%3D%27url%28%23g%29%27%20opacity%3D%27.6%27/%3E%3C/svg%3E");background-size:220px 360px;border-radius:14px;overflow:hidden;cursor:pointer}
+#kdFeed .kf-box{width:min(70cqw,48cqh);height:86cqh;box-sizing:border-box;padding:2cqh;background:linear-gradient(100deg,#050505,#3a3a3a 12%,#0d0d0d 30%,#111 80%,#4a4a4a 93%,#080808);box-shadow:0 2cqh 5cqh rgba(0,0,0,.55),inset 0 0 0 2px #666}
+#kdFeed .kf-in{position:relative;height:100%;background:linear-gradient(#333,#5c5c5c 55%,#9a9a9a 93%,#d8d8d8 93.3%,#bbb);box-shadow:inset 0 0 3cqh rgba(0,0,0,.65),0 0 0 3px #777;overflow:hidden}
+#kdFeed .kf-slot{position:absolute;z-index:2;left:4%;right:4%;top:1.4cqh;height:3cqh;text-align:center;font:700 1.4cqh/3cqh monospace;letter-spacing:.3em;color:#222;background:linear-gradient(#fff,#cfcfcf);box-shadow:0 .7cqh 1cqh rgba(0,0,0,.6)}
+#kdFeed .kf-win{position:absolute;left:8%;right:8%;top:4.4cqh;bottom:2%;overflow:hidden;display:flex;justify-content:center;align-items:flex-start}
+#filters #kdFeed canvas{max-width:100%;max-height:100%;border-radius:0;box-shadow:0 1cqh 2cqh rgba(0,0,0,.5)}
+#kdFeed .kf-msg{margin:0;padding:1cqh 3cqh;background:#000;color:#fff;border:2px solid #fff;font:700 2.4cqh monospace}
+#filters .pv{position:relative}
+@media print{#kdFeed{display:none}}
 </style>
 <style id="yjReviewLayout">
 /* Shoot + review layout: LEFT strip | MIDDLE camera (fixed aspect, scaled to fit, never stretched) | RIGHT button */
@@ -1081,6 +1113,100 @@ W.addEventListener('load',wakeOn);
 wakeOn();
 })();
 </script>
+<style id="menuPaperFeedRefinement">
+/* Feed the receipt through the slot. The wrapper clips the paper above it. */
+#menu #yjst1 .rb-paperwrap {
+  clip-path: inset(0 -10em -6em -10em);
+}
+#menu #yjst1 .rb-sheet {
+  transform-origin: 50% 0;
+}
+@keyframes rb-feed {
+  0%   { transform: translateY(-101%) skewX(0deg); }
+  18%  { transform: translateY(-83%) skewX(-.35deg); }
+  38%  { transform: translateY(-62%) skewX(.3deg); }
+  60%  { transform: translateY(-38%) skewX(-.25deg); }
+  82%  { transform: translateY(-13%) skewX(.18deg); }
+  94%  { transform: translateY(-2%) skewX(-.08deg); }
+  100% { transform: translateY(0) skewX(0deg); }
+}
+#menu.on #yjst1 .rb-sheet {
+  animation: rb-feed 2.8s linear .15s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  #menu.on #yjst1 .rb-sheet { animation: none !important; }
+}
+</style>
+<style id="menuPaperCurl">
+/* Light catches the curved end of the paper as it leaves the slot. */
+#menu #yjst1 .rb-sheet::before {
+  content:"";
+  position:absolute;
+  top:calc(100% - .3em);
+  left:5%;
+  width:90%;
+  height:2.2em;
+  background:radial-gradient(ellipse at 50% 0%,rgba(0,0,0,.42),rgba(0,0,0,.13) 43%,transparent 73%);
+  filter:blur(.45em);
+  transform:translateY(-.2em);
+  pointer-events:none;
+}
+#menu #yjst1 .rb-sheet::after {
+  content:"";
+  position:absolute;
+  z-index:4;
+  bottom:0;
+  left:0;
+  width:100%;
+  height:3.2em;
+  border-radius:0 0 12% 12% / 0 0 12% 12%;
+  background:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.025) 25%,rgba(0,0,0,.12) 60%,rgba(0,0,0,.34) 92%,rgba(255,255,255,.12) 100%);
+  pointer-events:none;
+  transform-origin:50% 100%;
+}
+#menu.on #yjst1 .rb-sheet::after {
+  animation:menuCurlLight 2.8s ease-out .15s both;
+}
+@keyframes menuCurlLight {
+  0% { opacity:.3; transform:scaleY(.45); }
+  55% { opacity:.8; transform:scaleY(.8); }
+  85% { opacity:1; transform:scaleY(1.08); }
+  100% { opacity:1; transform:scaleY(1); }
+}
+@keyframes rb-feed {
+  0% { transform:translateY(-101%); }
+  25% { transform:translateY(-76%); }
+  50% { transform:translateY(-51%); }
+  75% { transform:translateY(-26%); }
+  92% { transform:translateY(-7%); }
+  100% { transform:translateY(0); }
+}
+@media (prefers-reduced-motion:reduce) {
+  #menu.on #yjst1 .rb-sheet::after { animation:none; }
+}
+</style>
+<style id="menuRolledEdge">
+/* Rolled bottom edge + shadow under the receipt (main menu only; layout unchanged) */
+#menu #yjst1 .rb-stock:has(+ .rb-body){-webkit-mask:none;mask:none;border-radius:0 0 50% 50% / 0 0 1.6em 1.6em}
+#menu #yjst1 .rb-sheet::after{height:4.2em;border-radius:0 0 50% 50% / 0 0 1.6em 1.6em;
+  background:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.07) 30%,rgba(255,255,255,.6) 60%,rgba(0,0,0,.06) 78%,rgba(0,0,0,.34) 100%)}
+#menu #yjst1 .rb-sheet::before{top:calc(100% - 1.2em);left:3%;width:94%;height:3.4em;z-index:-1;
+  background:radial-gradient(ellipse at 50% 30%,rgba(0,0,0,.55),rgba(0,0,0,.2) 45%,transparent 70%);filter:blur(.5em);transform:none}
+</style>
+<style id="filterPrinter">
+/* Pick a filter: receipt printer. The strip preview prints out on the paper. */
+#filters .split>.pv{container-type:size;position:relative;display:flex;align-items:center;justify-content:center;background:#fdfdfd;border-radius:18px;overflow:hidden;cursor:pointer}
+#filters .rp-stage{position:relative;flex:none;width:min(100cqw,calc(100cqh * 941 / 1672));aspect-ratio:941/1672;container-type:size}
+#filters .rp-bg{position:absolute;inset:0;width:100%;height:100%}
+#filters .rp-win{position:absolute;left:0;right:0;top:34.45%;bottom:0;overflow:hidden}
+#filters .rp-feed{position:absolute;left:29.12%;width:43.78%;top:-1.7cqw;filter:drop-shadow(-.9cqw .7cqw 1.2cqw rgba(0,0,0,.28))}
+#filters .rp-paper{display:flex;justify-content:center;padding:3.4cqw 0 3.4cqw;background:linear-gradient(90deg,#e9e9e9,#f6f6f6 5%,#fff 20%,#fff 85%,#ececec);clip-path:polygon(0 0,100% 0,100% calc(100% - 1.06cqw),97.56% 100%,95.12% calc(100% - 1.06cqw),92.68% 100%,90.24% calc(100% - 1.06cqw),87.80% 100%,85.37% calc(100% - 1.06cqw),82.93% 100%,80.49% calc(100% - 1.06cqw),78.05% 100%,75.61% calc(100% - 1.06cqw),73.17% 100%,70.73% calc(100% - 1.06cqw),68.29% 100%,65.85% calc(100% - 1.06cqw),63.41% 100%,60.98% calc(100% - 1.06cqw),58.54% 100%,56.10% calc(100% - 1.06cqw),53.66% 100%,51.22% calc(100% - 1.06cqw),48.78% 100%,46.34% calc(100% - 1.06cqw),43.90% 100%,41.46% calc(100% - 1.06cqw),39.02% 100%,36.59% calc(100% - 1.06cqw),34.15% 100%,31.71% calc(100% - 1.06cqw),29.27% 100%,26.83% calc(100% - 1.06cqw),24.39% 100%,21.95% calc(100% - 1.06cqw),19.51% 100%,17.07% calc(100% - 1.06cqw),14.63% 100%,12.20% calc(100% - 1.06cqw),9.76% 100%,7.32% calc(100% - 1.06cqw),4.88% 100%,2.44% calc(100% - 1.06cqw),0.00% 100%)}
+#filters .rp-paper #prev{display:block;width:auto;height:auto;max-width:40.4cqw;max-height:108cqw;border-radius:0;box-shadow:none}
+#filters .rp-shade{position:absolute;left:29.12%;width:43.78%;top:0;height:7.4cqw;pointer-events:none;background:linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,.2) 20%,transparent)}
+#filters .rp-feed.go{animation:rpFeed 5.5s linear both}
+@keyframes rpFeed{0%{transform:translateY(-101%);animation-timing-function:cubic-bezier(.3,.6,.4,1)}45%,53%{transform:translateY(-43%);animation-timing-function:cubic-bezier(.25,.6,.3,1)}100%{transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){#filters .rp-feed.go{animation:none}}
+</style>
 </head><body>
 
 <div id="fur" aria-hidden="true"><div class="fl f1"></div><div class="fl f2"></div><div class="amb"></div><div class="glow"></div><div class="light"></div><div class="grain"></div><div class="vig"></div></div>
@@ -1238,7 +1364,7 @@ wakeOn();
 
 <section class="scr" id="filters">
  <div class="top"><h2>Pick a filter</h2></div>
- <div class="split"><div class="pv"><canvas id="prev"></canvas></div>
+ <div class="split"><div class="pv"><div class="rp-stage"><img class="rp-bg" alt="" src="data:image/webp;base64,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"><div class="rp-win"><div class="rp-feed"><div class="rp-paper"><canvas id="prev"></canvas></div></div><div class="rp-shade"></div></div></div></div>
   <div class="side"><div class="chips" id="fchips"></div><h3 id="rsh" hidden>Pick your final layout</h3><div class="chips" id="rschips" hidden></div><h3>When you are done</h3>
    <div id="expBtns" class="eb"><button class="btn pri big" id="doneBtn" onclick="KD.start()">Done</button></div><div id="expLegacy" class="eb"><button class="btn big" onclick="share()">Share or save</button><button class="btn big" data-sv="1" onclick="TS.save('png')">Save PNG</button><button class="btn big" data-sv="1" onclick="TS.save('jpeg')">Save JPEG</button><button class="btn big" onclick="prt()">Print</button><button class="btn big" id="mailBtn" onclick="mailSend()">Email</button><button class="btn pri big" onclick="go('menu')">Finish</button></div></div></div>
 </section>
@@ -1999,7 +2125,7 @@ const mtx=()=>`<div class="sec">Menu text</div>${inp('Title','title','ReciBooth'
 const osb=sbody;sbody=function(){osb();$('#sbody').insertAdjacentHTML('beforeend',xs()+mtx());applyUI();sLayList()};
 /* ===== Menu layouts: the two floating cards on the main menu (default = original strips; or any layout, with photos) ===== */
 const MC=(()=>{
- const SL={U:{q:'#mcU',r:'6deg',dl:'.95s',mw:230,mh:400,n:'Upper card'},L:{q:'#mcL',r:'4deg',dl:'.75s',mw:210,mh:380,n:'Lower card'}},ID=['U','L'];
+ const SL={U:{q:'#mcU',r:'6deg',dl:'.95s',mw:300,mh:600,n:'Upper card'},L:{q:'#mcL',r:'4deg',dl:'.75s',mw:290,mh:580,n:'Lower card'}},ID=['U','L'];
  const P={U:[],L:[]},V={U:0,L:0},orig={},imc=new Map(),pal=[['#c27d82','#8a4452'],['#6b1a29','#3d0b17'],['#d49a95','#a8626a'],['#7a1f33','#4a0e1b']];
  let loaded=false,rt=0;
  const key=s=>cfg['mc'+s]||'def';
@@ -2161,7 +2287,7 @@ async function xmasTpl(){let n=0;const RD='#a6171f',CR='#fbf3e6',GD='#d4a24a',GR
  return{id:'builtin-xmas',name:'Christmas ticket',W:1200,H:1800,dpi:300,layers:ls,assets,t:Date.now(),kind:'layout',base:'strip4'}}
 /* ===== New built-in layouts (receipt, film strip, postcard, wedding card, track receipt, tracklist card). 80 mm wide (945 px @ 300 dpi), same slot/layer model as the other built-ins. Decorations are drawn as SVG and rasterised to PNG once at seed time. ===== */
 async function layoutsV2(){
- const W=945,u=W/100,INK='#111111',
+ const W=945,u=W/100,INK='#000000',
   ARB="'Arial Black','Arial Bold',Impact,sans-serif",CUR="'Courier New',Courier,monospace",SAN="'Helvetica Neue',Arial,sans-serif",
   SCR="'Segoe Script','Snell Roundhand','Brush Script MT',cursive",GEO="Georgia,'Times New Roman',serif",IMP="Impact,'Arial Black',sans-serif",
   GOT="'Century Gothic','Avenir Next','Josefin Sans',Arial,sans-serif";
@@ -2235,7 +2361,7 @@ async function layoutsV2(){
   c.TL('Script top','Together',.04*W,.04*H0+43,85,{ff:SCR,wt:'italic 300',lk:false});
   c.TR('Script bottom','Forever',W-.04*W,.70*H0+43,85,{ff:SCR,wt:'italic 300'});
   c.TC('Names','PHOTOBOOTH',W/2,.77*H0+43,85,{ff:GOT,wt:300,dyn:'caption',mw:W-8*u});
-  c.TC('Date','',W/2,.86*H0+16,32,{ff:GEO,wt:400,col:'#444444',dyn:'date',t:new Date().toLocaleDateString()});
+  c.TC('Date','',W/2,.86*H0+16,32,{ff:GEO,wt:400,col:'#000000',dyn:'date',t:new Date().toLocaleDateString()});
   return H0};
 
  /* 5. Track receipt: 1 photo + QR */
@@ -2273,9 +2399,9 @@ async function layoutsV2(){
   c.TC('Thanks','THANK YOU FOR VISITING ♡',W/2,y+u+15,30,{ff:SAN,wt:700});y+=2*u+30;dt();
   return y+5*u};
 
- const paper0='#f6f2ea';
+ const paper0='#ffffff';
  return[await build('receipt','Receipt strip',paper0,0,receipt),await build('film','Film strip','#ffffff',1,film),await build('postcard','Postcard 2x2','#ffffff',2,post),
-  await build('wedding','Wedding card','#fafafa',3,card),await build('track','Track receipt','#ffffff',4,trk),await build('tracklist','Tracklist card','#ffffff',5,lst)]}
+  await build('wedding','Wedding card','#ffffff',3,card),await build('track','Track receipt','#ffffff',4,trk),await build('tracklist','Tracklist card','#ffffff',5,lst)]}
 const SEED=(async()=>{try{if(!localStorage.getItem('pb_seed_ticket2')){const a=await dbAll(),h=localStorage.getItem('pb_seed_ticket');if(!h||a.some(t=>t.id=='builtin-ticket'))await dbPut(ticketTpl());localStorage.setItem('pb_seed_ticket2','1');localStorage.setItem('pb_seed_ticket','1')}}catch(e){}
  try{if(!localStorage.getItem('pb_seed_xmas1')){const a=await dbAll();if(!a.some(t=>t.id=='builtin-xmas'))await dbPut(await xmasTpl());localStorage.setItem('pb_seed_xmas1','1')}}catch(e){}
  try{if(!localStorage.getItem('pb_seed_lay2')){const have=new Set((await dbAll()).map(t=>t.id));for(const t of await layoutsV2())if(!have.has(t.id))await dbPut(t);localStorage.setItem('pb_seed_lay2','1')}}catch(e){console.warn('layout seed',e)}
@@ -2286,7 +2412,7 @@ const SEED=(async()=>{try{if(!localStorage.getItem('pb_seed_ticket2')){const a=a
  }catch(e){console.warn('layout reseed',e)}})();
 async function pickCards(){await SEED;const tk=++pcT;let all=[];try{all=(await dbAll()).sort((a,b)=>b.t-a.t)}catch(e){}if(tk!==pcT)return;TL=all;const a=all.filter(t=>nSl(t)>0),box=$('#lcards');if(!box)return;if(!a.length){box.innerHTML=`<button class="btn lc" data-k="strip4" onclick="pickLay('strip4')" aria-label="${LAY.strip4.n}"><canvas></canvas><b>${LAY.strip4.n}</b><span class="hint" style="margin:0">${LAY.strip4.shots} photos</span></button>`;drawLp();return}
  box.querySelectorAll('[data-tid]').forEach(e=>e.remove());box.insertAdjacentHTML('beforeend',a.map(t=>`<button class="btn lc" data-tid="${t.id}" onclick="TS.use('${t.id}')" aria-label="${esc(t.name)}"><canvas></canvas><b>${esc(t.name)}</b><span class="hint" style="margin:0">${nSl(t)} photos</span></button>`).join(''));
- for(const t of a){await ensure(t);if(tk!==pcT)return;const cv=box.querySelector(`[data-tid="${t.id}"] canvas`);if(!cv)continue;const k=Math.min(1,700/Math.max(t.W,t.H));cv.width=Math.round(t.W*k);cv.height=Math.round(t.H*k);const x=cv.getContext('2d');x.scale(k,k);draw(x,t,null,false,null)}}
+ for(const t of a){await ensure(t);if(tk!==pcT)return;const cv=box.querySelector(`[data-tid="${t.id}"] canvas`);if(!cv)continue;const k=Math.min(1,700/Math.max(t.W,t.H));cv.width=Math.round(t.W*k);cv.height=Math.round(t.H*k);const x=cv.getContext('2d');x.scale(k,k);draw(x,t,null,false,null);toBW(cv,t)}}
 Object.assign(api,{openLayout,lmBase,lmLoad,lmDel,lmSave,lmSlot:addImageSlot,lmDesign:el=>addImg(el,'overlay'),pickCards,
  syncRep(){const l=sel;if(!l||l.type!='slot'||l.rep)return;T.layers.forEach(r=>{if(r.type=='slot'&&r.rep==l.ord)for(const k of['y','w','h','r','ar','lk','mask','rad','sides','fit','bw','bc','sh','op','zoom','ox','oy'])r[k]=l[k]});ui()}});
 api.ui2=applyUI;applyUI();
@@ -2297,7 +2423,7 @@ api.stripLayout=function(px){if(cfg.layout!='tpl'||!cur)return null;const t=cur,
  const need=Object.keys(t.assets||{}).some(a=>!IM[a]);if(need)ensure(t).then(()=>{SLC.k='';try{stripRender()}catch(e){}});
  const key=t.id+':'+t.t+':'+t.W+'x'+t.H+':'+(need?0:1);if(SLC.k==key&&SLC.v)return SLC.v;
  const k=Math.min(1,px/Math.max(t.W,t.H)),cw=Math.max(1,Math.round(t.W*k)),ch=Math.max(1,Math.round(t.H*k)),RK=ranks(t);
- const mk=sel=>{const cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const x=cv.getContext('2d');x.scale(cw/t.W,ch/t.H);let n=0;try{draw(x,Object.assign({},t,{layers:t.layers.filter((l,ix)=>{const o=sel(l,ix);if(o)n++;return o})}),[],false,{})}catch(e){console.warn('strip art',e)}return n?cv.toDataURL('image/png'):''};
+ const mk=sel=>{const cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const x=cv.getContext('2d');x.scale(cw/t.W,ch/t.H);let n=0;try{draw(x,Object.assign({},t,{layers:t.layers.filter((l,ix)=>{const o=sel(l,ix);if(o)n++;return o})}),[],false,{})}catch(e){console.warn('strip art',e)}toBW(cv,t);return n?cv.toDataURL('image/png'):''};
  const slots=t.layers.filter(l=>l.type=='slot'&&l.vis).map(l=>({i:l.rep?l.rep-1:RK.get(l),rep:!!l.rep,x:l.x,y:l.y,w:l.w,h:l.h,r:l.r||0,mask:l.mask,rad:l.rad??.15,fit:l.fit})).filter(z=>z.i>=0).sort((a,b)=>a.rep-b.rep||a.i-b.i);
  const v={W:t.W,H:t.H,below:mk((l,ix)=>l.type!='slot'&&ix<fi),above:mk((l,ix)=>l.type!='slot'&&ix>fi),slots};if(!need){SLC.k=key;SLC.v=v}return v};
 api.save=async type=>{const src=$('#prev'),c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');if(type=='jpeg'){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}x.drawImage(src,0,0);c.toBlob(b=>dl(b,'photobooth_'+Date.now()+(type=='jpeg'?'.jpg':'.png')),'image/'+type,.95)};
@@ -2305,11 +2431,20 @@ api.save=async type=>{const src=$('#prev'),c=document.createElement('canvas');c.
 /* kiosk integration: template choice, slot loading, photo assignment, final render */
 const os=startFlow;
 api.classic=()=>{if(cfg.layout=='tpl')cfg.layout=prevL;save();os()};
-api.use=async id=>{let t=TL.find(x=>x.id==id);if(!t)try{t=(await dbAll()).find(x=>x.id==id)}catch(e){}if(!t)return toast('Design not found');normOrd(t);const n=nSl(t);if(!n)return toast('This design has no photo slots');await ensure(t);cur=t;if(cfg.layout!='tpl')prevL=cfg.layout;LAY.tpl={n:t.name,dpi:t.dpi,shots:n,c:1,sw:1,sh:1,pad:0,gap:0,foot:0,dbl:t.layers.some(l=>l.type=='slot'&&l.rep)?1:0};cfg.layout='tpl';go('people')};
+api.use=async id=>{let t=TL.find(x=>x.id==id);if(!t)try{t=(await dbAll()).find(x=>x.id==id)}catch(e){}if(!t)return toast('Design not found');normOrd(t);const n=nSl(t);if(!n)return toast('This design has no photo slots');await ensure(t);cur=t;if(cfg.layout!='tpl')prevL=cfg.layout;LAY.tpl={n:t.name,dpi:t.dpi,shots:n,c:1,sw:1,sh:1,pad:0,gap:0,foot:0,dbl:t.layers.some(l=>l.type=='slot'&&l.rep)?1:0};cfg.layout='tpl';bwSync();go('people')};
+/* the six default strips always come out black and white (design + photos) */
+const isBW=t=>!!t&&/^builtin-(receipt|film|postcard|wedding|track|tracklist)$/.test(t.id);
+const toBW=(cv,t)=>{if(!isBW(t)||!cv.width||!cv.height)return;const x=cv.getContext('2d'),d=x.getImageData(0,0,cv.width,cv.height),p=d.data,W=cv.width,k=W/t.W,R=t.layers.filter(l=>l.type=='slot'&&l.vis).map(l=>[l.x*k,l.y*k,(l.x+l.w)*k,(l.y+l.h)*k]);
+ /* only the design is black and white; pixels inside the photo slots keep their color (and the chosen filter) */
+ for(let i=0,j=0;i<p.length;i+=4,j++){if(R.length){const px=j%W,py=(j/W)|0;let inS=false;for(const r of R)if(px>=r[0]&&px<r[2]&&py>=r[1]&&py<r[3]){inS=true;break}if(inS)continue}let v=.299*p[i]+.587*p[i+1]+.114*p[i+2];v=v<28?0:v>232?255:v;p[i]=p[i+1]=p[i+2]=v}x.putImageData(d,0,0)};
+/* the six default strips: design is black and white, photos always stay in color */
+{const st=document.createElement('style');st.textContent='body.bwmode #filters canvas{filter:none}';document.head.appendChild(st)}
+const bwSync=()=>{try{document.body.classList.toggle('bwmode',cfg.layout=='tpl'&&isBW(cur))}catch(e){}};
+{const og=go;go=function(n){const r=og.apply(this,arguments);bwSync();return r}}
 const oc=compose;compose=function(cv,photos,fk,rf,rm){if(cfg.layout!='tpl'||!cur)return oc(cv,photos,fk,rf,rm);
  if(Object.keys(cur.assets).some(k=>!IM[k]))ensure(cur).then(redraw);
  cv.width=cur.W;cv.height=cur.H;const hasRep=cur.layers.some(l=>l.type=='slot'&&l.rep);{let qu=null;try{qu=S&&S.qrUrl||null}catch(e){}
-  const cx=cv.getContext('2d');draw(cx,cur,photos.map(p=>p&&filtC(p,fk)),false,{rf:hasRep&&rf&&rf.length&&rm!='none'?rf:null,rm:rm||'col',qr:qu});
+  const cx=cv.getContext('2d');draw(cx,cur,photos.map(p=>p&&filtC(p,fk)),false,{rf:hasRep&&rf&&rf.length&&rm!='none'?rf:null,rm:rm||'col',qr:qu});toBW(cv,cur);
   /* QR code only prints where the design has a QR layer (+ QR code in the design editor). No QR layer = no QR on the output. */
 }};
 return api})();
@@ -3342,7 +3477,7 @@ async function printJob(){
  if(cfg.printerMode==='portable'){
   if(!window.pbBlePrinter||!window.pbBlePrinter.printImage)throw new Error('Portable printer driver is not loaded. Restart the updated ReciBooth app.');
   if(!window.pbBlePrinterConnection||!window.pbBlePrinterConnection.server.connected)throw new Error('MXW01 is not connected. Open Settings > Print and use Connect / Switch device.');
-  show(SPIN+'<h2>Sending to '+E(cfg.blePrinterName||'MXW01')+'…</h2><p>Keep the printer powered on.</p>');
+  show(SPIN+'<h2>Sending to '+E(cfg.blePrinterName||'MXW01')+'…</h2><p>Keep the printer powered on.</p><p id="pbProg"></p>');
   try{await window.pbBlePrinter.printImage(src,cfg.blePrintQuality||'graphics',cfg.blePaperType||'continuous',cfg.blePrintDensity||'normal')}catch(e){throw e}
   return}
  if(window.pbPrint&&window.pbPrint.print){let r;show(SPIN+'<h2>Checking printer…</h2>');try{const st=await window.pbPrint.status(cfg.printerName||'');if(!st.ok)throw new Error('Printer not ready: '+st.text)}catch(e){throw new Error(String(e.message||e).replace(/^Error: /,'')||'Cannot read the printer status.')}
@@ -3369,7 +3504,7 @@ async function galleryPortablePrint(image){
  try{
   if(!window.pbBlePrinter||!window.pbBlePrinter.printImage)throw new Error('Portable printer driver is not loaded. Restart the updated ReciBooth app.');
   if(!window.pbBlePrinterConnection||!window.pbBlePrinterConnection.server.connected)throw new Error('MXW01 is not connected. Open Settings > Print and use Connect / Switch device.');
-  show(SPIN+'<h2>Sending to '+E(cfg.blePrinterName||'MXW01')+'…</h2><p>One copy · keep the printer powered on.</p>');
+  show(SPIN+'<h2>Sending to '+E(cfg.blePrinterName||'MXW01')+'…</h2><p>One copy · keep the printer powered on.</p><p id="pbProg"></p>');
   await window.pbBlePrinter.printImage(image,cfg.blePrintQuality||'graphics',cfg.blePaperType||'continuous',cfg.blePrintDensity||'normal');
   show('<div class="kdi">&#10003;</div><h2>Sent to the portable printer</h2>');await SP(1200);return true
  }catch(e){const msg=E(e.message||e);if(e.uncertain)await ask('<div class="kdi">!</div><h2>Print result uncertain</h2><p>'+msg+'</p><p>Check the printer output before starting another copy.</p>',['Close']);else await ask('<div class="kdi">!</div><h2>Printer problem</h2><p>'+msg+'</p><p>Your saved photo is still in the Event gallery.</p>',['Close']);return false}
@@ -3415,7 +3550,7 @@ const f=document.getElementById('filters');if(f){new MutationObserver(()=>{if(f.
 (function(){
 const $=s=>document.querySelector(s),RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 window.__yjs=1;
-function fit(){const k=window.UIZ||1,DV=window.YJDev,vw=(DV?DV.aw:innerWidth)/k,vh=(DV?DV.ah:innerHeight)/k,port=DV?DV.portrait:vw/vh<1.15,s=Math.min(vw/(port?720:1280),vh/(port?1120:720)),r=document.documentElement.style;document.documentElement.classList.toggle('yj-port',port);window.__yjs=s*k;r.setProperty('--yjs',s);r.setProperty('--yjw',(vw/s)+'px');r.setProperty('--yjh',(vh/s)+'px')}
+function fit(){const k=window.UIZ||1,DV=window.YJDev,vw=(DV?DV.aw:innerWidth)/k,vh=(DV?DV.ah:innerHeight)/k,port=(DV?DV.portrait:vw/vh<1.15)&&matchMedia('(pointer:coarse)').matches,s=Math.min(vw/(port?720:1280),vh/(port?1120:720)),r=document.documentElement.style;document.documentElement.classList.toggle('yj-port',port);window.__yjs=s*k;r.setProperty('--yjs',s);r.setProperty('--yjw',(vw/s)+'px');r.setProperty('--yjh',(vh/s)+'px')}
 addEventListener('resize',()=>{uiScale();fit()});fit();
 /* per-letter title (the app re-sets the title text from Settings) */
 window.yjTitle=function(){const h=$('#mT');if(!h)return;const txt=(h.children.length&&h.dataset.t)?h.dataset.t:((h.textContent||'').trim()||'ReciBooth');
@@ -3468,4 +3603,454 @@ window.yjFly=function(i){try{if(RM)return;const st=$('#yjst2'),sc=window.__yjs||
 yjSync();
 })();
 </script>
-<script src="mxw01-printer.js"></script><script src="ble-printer-ui.js"></script></body></html>
+<script id="kfJs">
+/* Receipt print animation on "Pick a filter": plays when the screen opens; tap the preview to print again. */
+(()=>{const f=document.getElementById('filters');if(!f)return;const pv=f.querySelector('.pv'),p=f.querySelector('.rp-feed');let was=false;
+const play=()=>{p.classList.remove('go');void p.offsetWidth;p.classList.add('go')};
+pv.addEventListener('click',play);
+const chk=()=>{const on=f.classList.contains('on');if(on===was)return;was=on;if(on)play();else p.classList.remove('go')};
+new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']});chk()})();
+</script>
+<script id="mxw01PrinterJs">
+/* MXW01/V5X BLE printer adapter. Protocol source notes are in MXW01-PRINTING.md. */
+(() => {
+  const WIDTH = 384;
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const FLOW_PAUSE = new Set(["AA01", "5178AE0101001070FF", "2221A800010020E0FF", "2221AE0101001070FF", "2221AE0001000000"]);
+  const FLOW_RESUME = new Set(["AA00", "5178AE0101000000FF", "2221A80001003090FF", "2221AE0101000000FF", "2221AE0001001000"]);
+  let waiters = [];
+  let inbox = [];
+  let flowWaiters = [];
+  let flowPaused = false;
+  let activePrintStatus = null;
+  let busy = false;
+  const status = (message) => {
+    if (message.startsWith("Printing ")) activePrintStatus = message;
+    else if (!message.startsWith("Printer buffer paused")) activePrintStatus = null;
+    const el = document.getElementById("blePrinterStatus"); if (el) el.textContent = message;
+  };
+  const bytes = (hex) => Uint8Array.from(hex.match(/../g).map((v) => parseInt(v, 16)));
+  const opcode = (v) => v && v.length >= 3 && v[0] === 0x22 && v[1] === 0x21 ? v[2] : -1;
+  const frameKey = (v) => Array.from(v, (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+
+  function setFlowPaused(paused) {
+    flowPaused = paused;
+    if (paused) {
+      if (busy) status("Printer buffer paused — waiting for printer…");
+      return;
+    }
+    const pending = flowWaiters.splice(0);
+    pending.forEach((w) => w.resolve());
+    if (busy && activePrintStatus) status(activePrintStatus);
+  }
+  function waitForFlowReady(timeout = 60000) {
+    if (!flowPaused) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      let timer;
+      const waiter = {
+        resolve: () => { clearTimeout(timer); resolve(); },
+        reject: (error) => { clearTimeout(timer); reject(error); }
+      };
+      timer = setTimeout(() => {
+        flowWaiters = flowWaiters.filter((w) => w !== waiter);
+        reject(new Error("Timed out waiting for the MXW01 print buffer to resume."));
+      }, timeout);
+      flowWaiters.push(waiter);
+    });
+  }
+
+  function waitFor(match, timeout, label) {
+    const idx = inbox.findIndex(match);
+    if (idx >= 0) return Promise.resolve(inbox.splice(idx, 1)[0]);
+    return new Promise((resolve, reject) => {
+      const waiter = { match, resolve: (v) => { clearTimeout(timer); resolve(v); } };
+      const timer = setTimeout(() => { waiters = waiters.filter((w) => w !== waiter); reject(new Error("Timed out waiting for printer " + label)); }, timeout);
+      waiters.push(waiter);
+    });
+  }
+  async function signChallenge(frame) {
+    if (frame.length < 16 || !crypto.subtle) return;
+    const challenge = frame.slice(6, 16), tail = Date.now() % 10000;
+    const t0 = Math.floor(tail / 100), t1 = tail % 100;
+    const mask = Uint8Array.from([0xA9,t1,0xD3,0x03,0x78,0xB6,0x15,t0,0xEA,0x82]);
+    const msg = Array.from(challenge, (v,i) => (v ^ mask[i]).toString(16).padStart(2,"0")).join("").toUpperCase();
+    const keyText = "93" + t0.toString(16).padStart(2,"0") + "e8ae5e93d79683dcaf9e" + t1.toString(16).padStart(2,"0") + "3ede35";
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(keyText), {name:"HMAC",hash:"SHA-256"}, false, ["sign"]);
+    const digest = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(msg)));
+    const answer = new Uint8Array(42);
+    answer.set(bytes("2221b3002200"));
+    answer[6]=digest[0]; answer[7]=t1; answer.set(digest.slice(1,29),8); answer[36]=t0; answer.set(digest.slice(29),37); answer[40]=0; answer[41]=0xff;
+    await writeControl(answer);
+  }
+  function onNotification(event) {
+    const v = event.target.value;
+    const frame = new Uint8Array(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength));
+    const key = frameKey(frame);
+    if (FLOW_PAUSE.has(key)) { setFlowPaused(true); return; }
+    if (FLOW_RESUME.has(key)) { setFlowPaused(false); return; }
+    const op = opcode(frame);
+    if (op === 0xB3) signChallenge(frame).catch((e) => console.warn("MXW01 challenge response", e));
+    const done = [];
+    waiters = waiters.filter((w) => { if (w.match(frame)) { done.push(w); return false; } return true; });
+    done.forEach((w) => w.resolve(frame));
+    if (!done.length) { inbox.push(frame); if (inbox.length > 32) inbox.shift(); }
+  }
+  async function writeControl(data) {
+    const c = window.pbBlePrinterConnection;
+    if (!c || !c.server.connected) throw new Error("MXW01 disconnected. Reconnect it in Settings.");
+    if (c.control.properties.write && c.control.writeValueWithResponse) return c.control.writeValueWithResponse(data);
+    if (c.control.properties.writeWithoutResponse && c.control.writeValueWithoutResponse) return c.control.writeValueWithoutResponse(data);
+    throw new Error("MXW01 control characteristic does not support BLE writes.");
+  }
+  function crc8(data) {
+    let crc=0;
+    for (const b of data) { crc ^= b; for(let i=0;i<8;i++) crc=crc&128?((crc<<1)^7)&255:(crc<<1)&255; }
+    return crc;
+  }
+  function packet(cmd,payload) {
+    const out=new Uint8Array(8+payload.length);
+    out.set([0x22,0x21,cmd,0,payload.length&255,payload.length>>8]); out.set(payload,6);
+    out[out.length-2]=crc8(payload); out[out.length-1]=255; return out;
+  }
+  function prepare(image, quality, darkness) {
+    const hd=quality==="hd";
+    const densityIndex=darkness==="light"?0:darkness==="dark"?2:1;
+    const density=hd?[0x4B,0x55,0x62][densityIndex]:[0x5A,0x5D,0x62][densityIndex];
+    const height=Math.max(90,Math.ceil(WIDTH*image.height/image.width));
+    const canvas=document.createElement("canvas"); canvas.width=WIDTH; canvas.height=height;
+    const ctx=canvas.getContext("2d",{willReadFrequently:true}); ctx.fillStyle="#fff";ctx.fillRect(0,0,WIDTH,height);
+    ctx.drawImage(image,0,0,WIDTH,Math.ceil(WIDTH*image.height/image.width));
+    const imageData=ctx.getImageData(0,0,WIDTH,height), gray=new Float32Array(WIDTH*height);
+    for(let p=0;p<gray.length;p++){const i=p*4;gray[p]=imageData.data[i]*.299+imageData.data[i+1]*.587+imageData.data[i+2]*.114;}
+    const bytesPerRow=hd?WIDTH/2:WIDTH/8, raster=new Uint8Array(height*bytesPerRow);
+    if(hd){
+      // MXW01 gray mode is 4 bits per dot: 0 = white, 15 = black, even dot in the high nibble.
+      for(let p=0;p<gray.length;p++){const ink=Math.max(0,Math.min(15,Math.round((255-gray[p])/17)));raster[p>>1]|=p&1?ink:ink<<4;}
+      return {height,raster,bytesPerRow,density};
+    }
+    for(let y=0;y<height;y++)for(let x=0;x<WIDTH;x++){
+      const p=y*WIDTH+x, old=gray[p], ink=old<128; if(ink)raster[y*48+(x>>3)]|=1<<(x&7);
+      const e=old-(ink?0:255); if(x+1<WIDTH)gray[p+1]+=e*7/16;
+      if(y+1<height){if(x)gray[p+WIDTH-1]+=e*3/16;gray[p+WIDTH]+=e*5/16;if(x+1<WIDTH)gray[p+WIDTH+1]+=e/16;}
+    }
+    return {height,raster,bytesPerRow,density};
+  }
+  async function printImage(image, quality, paperType, darkness) {
+    if(busy)throw new Error("A portable print is already running.");
+    const c=window.pbBlePrinterConnection;
+    if(!c||!c.server.connected)throw new Error("MXW01 is not connected. Connect it in Settings first.");
+    busy=true; let accepted=false;
+    try{
+      status("Preparing MXW01 print…");
+      const hd=quality==="hd";
+      const labelPaper=paperType==="label";
+      const {height,raster,bytesPerRow,density}=prepare(image,hd?"hd":"graphics",darkness); if(height>65535)throw new Error("Photo is too long for the MXW01.");
+      // Fun Print's V5X command prioritizes label mode for MXW01; its
+      // combined gray-label mode is restricted to specific other models.
+      const mode=labelPaper?0x01:(hd?0x02:0x00);
+      if(!c.data.properties.writeWithoutResponse||!c.data.writeValueWithoutResponse)throw new Error("MXW01 raster BLE write mode is unavailable.");
+      status("Connecting to MXW01…"); await writeControl(bytes("2221b10001000000ff")); await sleep(250);
+      await writeControl(packet(0xA2,Uint8Array.of(density))); await sleep(100);
+      const start=new Uint8Array(12); start.set(bytes("2221a9000400"));
+      start.set([height&255,(height>>8)&255,0x30,mode],6);
+      status("Waiting for MXW01…");
+      let ack;
+      try{await writeControl(start);ack=await waitFor((f)=>opcode(f)===0xA9,20000,"page acceptance");}
+      catch(e){e.uncertain=true;throw e;}
+      const state=ack[6]; if(state===1)throw new Error("MXW01 is busy with the previous print. Wait and retry.");
+      if(state!==0)throw new Error("MXW01 rejected the job (status "+state+"). Check paper, cover, and battery.");
+      accepted=true;
+      status(hd?"Printing HD grayscale on "+(labelPaper?"label paper":"continuous paper")+"…":"Printing graphics on "+(labelPaper?"label paper":"continuous paper")+"…");
+      const progress=(text)=>{const el=document.getElementById("pbProg");if(el)el.textContent=text;};
+      for(let y=0;y<height;y++){
+        const row=y*bytesPerRow;
+        if(y%10===0||flowPaused)progress("Sending line "+y+" of "+height+(flowPaused?" (printer says wait)":""));
+        for(let offset=0;offset<bytesPerRow;offset+=48){
+          await waitForFlowReady();
+          let timer;
+          try{await Promise.race([c.data.writeValueWithoutResponse(raster.slice(row+offset,row+Math.min(offset+48,bytesPerRow))),
+            new Promise((_,rej)=>{timer=setTimeout(()=>rej(new Error("Bluetooth stopped accepting data at line "+y+" of "+height+".")),10000);})]);}
+          finally{clearTimeout(timer);}
+          // Gray4 has four 48-byte writes per row. V5X printers can signal
+          // buffer pause/resume asynchronously; honor those before sending more.
+        }
+        // HD sends 4x the data per row and the printer starts before all of it arrives,
+        // so keep the pause short. waitForFlowReady() still holds back when the printer says wait.
+        await sleep(hd?(cfg.blePrintSpeed==="slow"?12:2):(cfg.blePrintSpeed==="slow"?30:12));
+      }
+      progress("All "+height+" lines sent. Waiting for the printer to finish…");
+      await waitForFlowReady();
+      // Ignore earlier idle/ready notifications; completion must follow this job's flush.
+      inbox = [];
+      await writeControl(bytes("2221ad000100000000"));
+      try{await waitFor((f)=>opcode(f)===0xAA||(opcode(f)===0xA1&&f.length>6&&f[6]===0),60000,"print completion");}
+      catch(e){e.uncertain=true;throw e;}
+      status("Printed: "+(cfg.blePrinterName||"MXW01"));
+    }catch(e){if(accepted)e.uncertain=true;status(e.uncertain?"Print result uncertain — check printer before retry":"Print failed: "+(e.message||e));throw e;}
+    finally{busy=false;activePrintStatus=null;}
+  }
+  function resetNotifications() {
+    inbox = [];
+    flowPaused = false;
+    const pending = flowWaiters.splice(0);
+    pending.forEach((w) => w.reject(new Error("BLE connection closed while waiting for the printer buffer.")));
+  }
+  window.pbBlePrinter={printImage,width:WIDTH,onNotification,resetNotifications};
+})();
+</script>
+<script id="blePrinterUiJs">
+/* Local BLE printer discovery and GATT connection for the Settings > Print panel. */
+(() => {
+  const SERVICE = "0000ae30-0000-1000-8000-00805f9b34fb";
+  const CONTROL = "0000ae01-0000-1000-8000-00805f9b34fb";
+  const NOTIFY = "0000ae02-0000-1000-8000-00805f9b34fb";
+  const DATA = "0000ae03-0000-1000-8000-00805f9b34fb";
+  const esc = (s) => String(s).replace(/[&<>\"]/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;"
+  }[c]));
+  let currentDevice = null;
+  let currentServer = null;
+  let removeScanListener = null;
+  let scanTimer = null;
+
+  function status(message) {
+    const el = document.getElementById("blePrinterStatus");
+    if (el) el.textContent = message;
+  }
+  function refreshDisconnectButton() {
+    const button = document.getElementById("blePrinterDisconnect");
+    if (button) button.disabled = !(currentServer && currentServer.connected);
+  }
+  function disconnectPrinter() {
+    const name = cfg.blePrinterName || "printer";
+    if (window.pbBlePrinter && window.pbBlePrinter.resetNotifications) window.pbBlePrinter.resetNotifications();
+    if (currentServer && currentServer.connected) currentServer.disconnect();
+    currentServer = null;
+    currentDevice = null;
+    window.pbBlePrinterConnection = null;
+    status("Disconnected from " + name);
+    refreshDisconnectButton();
+  }
+
+  function ensureChooser() {
+    if (document.getElementById("blePrinterChooser")) return;
+    const modal = document.createElement("div");
+    modal.id = "blePrinterChooser";
+    modal.style.cssText = "display:none;position:fixed;inset:0;z-index:100000;background:#000b;align-items:center;justify-content:center;padding:20px";
+    modal.innerHTML = '<div style="background:#20212a;color:#fff;border:1px solid #555;border-radius:18px;padding:24px;width:min(520px,90vw);max-height:80vh;overflow:auto"><h2 style="margin-top:0">Connect / Switch BLE device</h2><p id="bleScanHint">Scanning nearby BLE devices…</p><div id="bleDeviceList"></div><button class="btn sm" id="bleCancel" style="margin-top:14px">Cancel</button></div>';
+    document.body.appendChild(modal);
+    document.getElementById("bleCancel").onclick = () => {
+      if (window.pbBle) window.pbBle.cancel();
+      clearTimeout(scanTimer);
+      scanTimer = null;
+      modal.style.display = "none";
+      if (removeScanListener) removeScanListener();
+      removeScanListener = null;
+    };
+  }
+
+  function renderDevices(devices) {
+    const list = document.getElementById("bleDeviceList");
+    const hint = document.getElementById("bleScanHint");
+    if (!list || !hint) return;
+    const rows = (devices || []).filter((d) => d && d.id);
+    hint.textContent = rows.length
+      ? "Choose MXW01 or another compatible BLE printer."
+      : "Scanning… Turn on the printer and keep it nearby.";
+    list.innerHTML = rows.map((d) =>
+      '<button class="btn sm" data-ble-id="' + esc(d.id) + '" style="display:block;width:100%;margin:8px 0;text-align:left">' +
+      esc(d.name || "Unnamed BLE device") + "</button>"
+    ).join("");
+    list.querySelectorAll("[data-ble-id]").forEach((button) => {
+      button.onclick = () => window.pbBle.choose(button.dataset.bleId);
+    });
+  }
+
+  async function connectOrSwitch() {
+    ensureChooser();
+    if (!window.pbBle) {
+      status("BLE bridge is not loaded. Restart the updated ReciBooth desktop app.");
+      return;
+    }
+    if (!navigator.bluetooth) {
+      status("Web Bluetooth is disabled. Restart the updated ReciBooth desktop app.");
+      return;
+    }
+    const modal = document.getElementById("blePrinterChooser");
+    modal.style.display = "flex";
+    status("Scanning nearby BLE devices…");
+    removeScanListener = window.pbBle.onDevices(renderDevices);
+    clearTimeout(scanTimer);
+    scanTimer = setTimeout(() => {
+      if (window.pbBle) window.pbBle.cancel();
+    }, 30000);
+    try {
+      // This call begins directly from the operator's button press, as Web Bluetooth requires.
+      const device = await navigator.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: [SERVICE]
+      });
+      clearTimeout(scanTimer);
+      scanTimer = null;
+      if (removeScanListener) removeScanListener();
+      removeScanListener = null;
+      modal.style.display = "none";
+      status("Connecting to " + (device.name || "BLE printer") + "…");
+
+      if (currentServer && currentServer.connected) currentServer.disconnect();
+      if (window.pbBlePrinter && window.pbBlePrinter.resetNotifications) window.pbBlePrinter.resetNotifications();
+      currentDevice = device;
+      currentServer = await device.gatt.connect();
+      const service = await currentServer.getPrimaryService(SERVICE);
+      const control = await service.getCharacteristic(CONTROL);
+      const notifications = await service.getCharacteristic(NOTIFY);
+      const data = await service.getCharacteristic(DATA);
+      if (window.pbBlePrinter && window.pbBlePrinter.onNotification) {
+        notifications.addEventListener("characteristicvaluechanged", window.pbBlePrinter.onNotification);
+      }
+      if (notifications.properties.notify) await notifications.startNotifications();
+
+      cfg.blePrinterName = device.name || "MXW01";
+      save();
+      status("Connected: " + cfg.blePrinterName);
+      refreshDisconnectButton();
+      device.addEventListener("gattserverdisconnected", () => {
+        if (window.pbBlePrinter && window.pbBlePrinter.resetNotifications) window.pbBlePrinter.resetNotifications();
+        currentServer = null;
+        currentDevice = null;
+        window.pbBlePrinterConnection = null;
+        status("Disconnected from " + (cfg.blePrinterName || "printer"));
+        refreshDisconnectButton();
+      }, { once: true });
+      // Keep the discovered GATT handles available to the later verified print driver.
+      window.pbBlePrinterConnection = { device, server: currentServer, service, control, notifications, data };
+    } catch (error) {
+      clearTimeout(scanTimer);
+      scanTimer = null;
+      if (removeScanListener) removeScanListener();
+      removeScanListener = null;
+      modal.style.display = "none";
+      status("Not connected: " + ((error && error.message) || "BLE scan or connection failed"));
+    }
+  }
+
+  const originalSbody = window.sbody || (typeof sbody === "function" ? sbody : null);
+  if (originalSbody) {
+    window.sbody = sbody = function () {
+      originalSbody();
+      try {
+        const panel = document.querySelector('#sbody .spane[data-t="Print"]');
+        if (!panel || document.getElementById("blePrinterPanel")) return;
+        const printerBox = panel.querySelector("#prBox");
+        const printerHeading = printerBox && printerBox.previousElementSibling;
+        if (printerHeading && printerHeading.classList.contains("sec")) printerHeading.textContent = "Windows printer";
+        const section =
+          '<div class="sec">Fun Print / MXW01 (BLE)</div>' +
+          '<div id="blePrinterPanel"><div class="rw"><span>Device</span>' +
+          '<b id="blePrinterStatus">' + esc(cfg.blePrinterName ? "Saved: " + cfg.blePrinterName : "Not connected") + '</b>' +
+          '<button class="btn sm" id="blePrinterConnect">Connect / Switch device</button>' +
+          '<button class="btn sm" id="blePrinterDisconnect" disabled>Disconnect</button></div>' +
+          '<div class="rw"><span>Print quality</span><select id="blePrintQuality">' +
+          '<option value="graphics">Graphics · faster</option><option value="hd">HD · grayscale, slower</option>' +
+          '</select></div>' +
+          '<div class="rw"><span>Print speed</span><select id="blePrintSpeed">' +
+          '<option value="normal">Normal</option><option value="slow">Slow (test)</option>' +
+          '</select></div>' +
+          '<div class="rw"><span>Print darkness</span><select id="blePrintDensity">' +
+          '<option value="light">Light</option><option value="normal">Normal</option><option value="dark">Dark</option>' +
+          '</select></div>' +
+          '<div class="rw"><span>Paper type</span><select id="blePaperType">' +
+          '<option value="continuous">Gapless continuous paper</option><option value="label">Label paper with gaps</option>' +
+          '</select></div>' +
+          '<p class="hint">Prints locally over BLE when Portable printer is selected. Keep the printer powered on and nearby.</p></div>';
+        const mode =
+          '<div class="sec">Printer mode</div><div class="rw"><span>Use</span><select id="printerMode">' +
+          '<option value="windows">Normal printer (Windows)</option><option value="portable">Portable printer (MXW01 BLE)</option>' +
+          '</select></div>';
+        panel.insertAdjacentHTML("afterbegin", mode);
+        if (printerHeading) printerHeading.insertAdjacentHTML("beforebegin", section);
+        else panel.insertAdjacentHTML("afterbegin", section);
+        const modeSelect = document.getElementById("printerMode");
+        modeSelect.value = cfg.printerMode === "portable" ? "portable" : "windows";
+        const qualitySelect = document.getElementById("blePrintQuality");
+        qualitySelect.value = cfg.blePrintQuality === "hd" ? "hd" : "graphics";
+        qualitySelect.onchange = () => {
+          cfg.blePrintQuality = qualitySelect.value === "hd" ? "hd" : "graphics";
+          save();
+        };
+        const speedSelect = document.getElementById("blePrintSpeed");
+        speedSelect.value = cfg.blePrintSpeed === "slow" ? "slow" : "normal";
+        speedSelect.onchange = () => {
+          cfg.blePrintSpeed = speedSelect.value;
+          save();
+        };
+        const densitySelect = document.getElementById("blePrintDensity");
+        densitySelect.value = cfg.blePrintDensity === "light" || cfg.blePrintDensity === "dark" ? cfg.blePrintDensity : "normal";
+        densitySelect.onchange = () => {
+          cfg.blePrintDensity = densitySelect.value === "light" || densitySelect.value === "dark" ? densitySelect.value : "normal";
+          save();
+        };
+        const paperSelect = document.getElementById("blePaperType");
+        paperSelect.value = cfg.blePaperType === "label" ? "label" : "continuous";
+        paperSelect.onchange = () => {
+          cfg.blePaperType = paperSelect.value === "label" ? "label" : "continuous";
+          save();
+        };
+        const setMode = () => {
+          cfg.printerMode = modeSelect.value;
+          save();
+          const box = document.getElementById("prBox");
+          if (box) {
+            box.hidden = cfg.printerMode === "portable";
+            if (box.previousElementSibling) box.previousElementSibling.hidden = box.hidden;
+          }
+          const blePanel = document.getElementById("blePrinterPanel");
+          if (blePanel) {
+            blePanel.hidden = cfg.printerMode !== "portable";
+            if (blePanel.previousElementSibling) blePanel.previousElementSibling.hidden = blePanel.hidden;
+          }
+        };
+        modeSelect.onchange = setMode;
+        setMode();
+        document.getElementById("blePrinterConnect").onclick = connectOrSwitch;
+        document.getElementById("blePrinterDisconnect").onclick = disconnectPrinter;
+        refreshDisconnectButton();
+        if (typeof fillPrinters === "function") fillPrinters();
+      } catch (error) {
+        console.warn("BLE printer panel", error);
+      }
+    };
+  }
+})();
+</script><script id="rbHangJs">
+(function(){
+ var m=document.getElementById('menu'),sh=m&&m.querySelector('.rb-sheet'),wr=m&&m.querySelector('.rb-paperwrap'),
+  stock=sh&&sh.querySelector('.rb-stock'),body=sh&&sh.querySelector('.rb-body');if(!wr||!stock||!body)return;
+ var N=14,a=[],v=[],x=[0],sl=[],H=0,seg=0,last=0,t=0,hang=false,px=null;
+ var calm=matchMedia('(prefers-reduced-motion: reduce)');
+ /* the paper is cut into thin bands that bend into one another */
+ for(var i=0;i<N;i++){var d=stock.cloneNode(false);d.style.bottom='auto';d.style.transformOrigin='0 0';
+  if(i<N-1)d.style.webkitMask=d.style.mask='none';sh.insertBefore(d,body);sl.push(d);a[i]=v[i]=0}
+ stock.style.display='none';
+ function fit(){
+  var W=wr.clientHeight,h=sh.offsetHeight;if(!W||!h)return;
+  sh.style.scale=Math.min(1,(W-36)/h);H=h;seg=h/N;
+  sl.forEach(function(d,i){d.style.top=i*seg+'px';d.style.height=(seg+(i<N-1?1:0))+'px';d.style.backgroundPositionY=-i*seg+'px'});
+  draw();
+ }
+ function draw(){
+  var i;for(i=0;i<N;i++){x[i+1]=x[i]+Math.tan(a[i])*seg;sl[i].style.transform='translateX('+x[i].toFixed(2)+'px) skewX('+a[i].toFixed(4)+'rad)'}
+  [].forEach.call(body.children,function(c){
+   var y=body.offsetTop+c.offsetTop+c.offsetHeight/2,k=Math.max(0,Math.min(N-1,Math.floor(y/seg)));
+   c.style.translate=(x[k]+Math.tan(a[k])*(y-k*seg)).toFixed(2)+'px 0';
+   c.style.rotate=(-a[k]).toFixed(4)+'rad';
+  });
+ }
+ function rest(){hang=false;for(var i=0;i<N;i++)a[i]=v[i]=0;if(seg)draw()}
+ if(window.ResizeObserver){var ro=new ResizeObserver(fit);ro.observe(sh);ro.observe(wr)}
+ addEventListener('resize',fit);fit();
+ sh.addEventListener('animationstart',function(e){if(e.animationName=='rb-feed'){rest();fit()}});
+ /* swinging / wind / pointer-sway of the hanging receipt removed: the paper stays still once printed */
+})();
+</script>
+</body></html>
