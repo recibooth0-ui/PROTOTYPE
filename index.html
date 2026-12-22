@@ -1208,6 +1208,296 @@ wakeOn();
 @media (prefers-reduced-motion:reduce){#filters .rp-feed.go{animation:none}}
 </style>
 </head><body>
+<!-- YJStudio welcome screen -->
+<style id="yjwCss">
+#yjw{position:fixed;inset:0;z-index:2147483647;background:#000;cursor:pointer;letter-spacing:0;transition:opacity .45s ease}
+#yjw.out{opacity:0;pointer-events:none}
+#yjw-stage{display:block;width:100%;height:100%}
+#yjw .word{fill:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;font-size:220px;font-weight:600;letter-spacing:0;text-anchor:middle;dominant-baseline:alphabetic}
+@media print{#yjw{display:none}}
+</style>
+<div id="yjw">
+<svg id="yjw-stage" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid meet" role="img" aria-label="YJStudio welcome">
+<g id="yjw-scene"><g id="yjw-back" fill="none" stroke="#fff" stroke-linecap="round"></g><g id="yjw-wordmark" class="word"></g><g id="yjw-front"></g></g>
+</svg>
+</div>
+<script>
+(() => {
+  const svg = document.getElementById('yjw-stage');
+  const group = document.getElementById('yjw-wordmark');
+  const NS = 'http://www.w3.org/2000/svg';
+  const CX = 960, BASE = 620, SIZE = 220;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const font = `600 ${SIZE}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif`;
+  ctx.font = font;
+
+  const ease = (x1, y1, x2, y2) => x => {
+    const curve = (t, a, b) => 3*a*t*(1-t)*(1-t) + 3*b*t*t*(1-t) + t*t*t;
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (curve(m, x1, x2) < x) lo = m; else hi = m; }
+    return curve((lo + hi) / 2, y1, y2);
+  };
+  const smooth = ease(.22, 1, .36, 1);
+  const soft = ease(.65, 0, .35, 1);
+  const clamp = x => Math.max(0, Math.min(1, x));
+  const progress = (t, a, b, fn = smooth) => fn(clamp((t-a)/(b-a)));
+  const mix = (a,b,p) => a + (b-a)*p;
+
+  function layout(word) {
+    const widths = [...word].map(c => ctx.measureText(c).width);
+    const tracking = -10;
+    const total = widths.reduce((a,b) => a+b, 0) + tracking*(word.length-1);
+    let cursor = -total/2;
+    return [...word].map((char, i) => {
+      const x = cursor + widths[i]/2;
+      cursor += widths[i] + tracking;
+      return { char, x, width: widths[i] };
+    });
+  }
+  const initial = layout('YJimenez');
+  const final = layout('YJStudio');
+  const nodes = [...'YJimenezStudio'].map((char, i) => {
+    const el = document.createElementNS(NS, 'text');
+    el.textContent = char;
+    el.setAttribute('class', 'word');
+    group.appendChild(el);
+    return el;
+  });
+
+  group.appendChild(nodes[1]); // J sa ibabaw para pumasok sa likod niya ang mga letra
+  let raf = 0, start = 0;
+
+  // Motion blur: one directional filter per letter, plus a few shared ones for the dots.
+  const defs = document.createElementNS(NS, 'defs');
+  svg.appendChild(defs);
+  function blurFilter(id) {
+    const f = document.createElementNS(NS, 'filter');
+    const g = document.createElementNS(NS, 'feGaussianBlur');
+    Object.entries({ id, x:'-300%', y:'-150%', width:'700%', height:'400%', 'color-interpolation-filters':'sRGB' }).forEach(([k,v]) => f.setAttribute(k,v));
+    f.appendChild(g); defs.appendChild(f);
+    return g;
+  }
+  const letterBlur = nodes.map((_, i) => blurFilter('yjwmb'+i));
+  [2,4,7,10].forEach((v, i) => blurFilter('yjwdot'+i).setAttribute('stdDeviation', `${v} 0`));
+  function state(t) {
+    const result = [];
+    const intro = progress(t, .2, 1.05);
+    const collapse = progress(t, 1.55, 2.85, ease(.72, 0, .2, 1));
+    const expand = progress(t, 3.75, 5.35);
+    const settle = progress(t, 5.7, 6.6, soft);
+
+    // Keep YJ as the visual anchor while the surname gathers into the J.
+    const anchorShift = (final[0].x - initial[0].x) * .5;
+    for (let i = 0; i < 2; i++) {
+      const x = mix(initial[i].x, final[i].x + anchorShift, .55);
+      result.push({ x, opacity: intro, scale: 1, blur: 0 });
+    }
+    const jEdge = result[1].x + final[1].width * .5;
+    // Nakapirmi muna ang mga letra, saka biglang hihigupin ng J.
+    const heavy = ease(.6, 0, 1, .6);
+    for (let i = 2; i < 8; i++) {
+      const k = i - 2;
+      const from = 1.9 + k*.035;
+      const p = progress(t, from, from + .42, heavy);
+      const shrink = p*p*p; // buo pa ang laki hanggang malapit na sa J
+      result.push({
+        x: mix(initial[i].x + anchorShift, result[1].x, p),
+        y: -70*p*p,
+        opacity: intro * (1 - clamp((p-.88)/.12)),
+        scale: mix(1, .15, shrink) * (1 + Math.sin(p*Math.PI)*.2),
+        sy: mix(1, .15, shrink),
+        blur: Math.sin(p*Math.PI)*.6
+      });
+    }
+    // Umaatras at napipipi ang J sa tama ng mga letra.
+    const q = clamp((t-2.28)/.8);
+    const hit = Math.sin(q*Math.PI*2) * (1-q);
+    result[1].x -= hit*30;
+    result[1].scale = 1 + hit*.16;
+    result[1].sy = 1 - hit*.1;
+    // Kalabit ng Y: atras muna, saka biglang tusok sa J.
+    const back = progress(t, 3.05, 3.4, soft);
+    const jab = progress(t, 3.4, 3.56, soft);
+    const ret = progress(t, 3.66, 4.02, soft);
+    const poke = mix(mix(0, -1, back), 1, jab) * (1-ret);
+    result[0].x += poke*20;
+    result[0].rot = poke*7;
+    const tap = t - 3.53;
+    if (tap > 0 && tap < .45) result[1].rot = 4 * Math.sin(tap*28) * Math.pow(1 - tap/.45, 2);
+
+    // Bubwelo ang J (lumolobo), saka aatras sa lakas ng dura.
+    const swell = progress(t, 4.4, 4.57, soft) * (1 - progress(t, 4.57, 4.6));
+    const r = clamp((t-4.6)/.65);
+    const kick = Math.sin(r*Math.PI*2) * (1-r);
+    result[1].x -= kick*100;
+    result[1].scale += swell*.18 + kick*.14;
+    result[1].sy = (result[1].sy ?? 1) + swell*.18 - kick*.24;
+
+    // Dura: sabog ang "Studio" mula sa J, lalagpas nang konti bago pumuwesto.
+    const mouth = jEdge - final[1].width*.5;
+    for (let i = 0; i < 6; i++) {
+      const target = jEdge + (final[i+2].x - final[1].x - final[1].width*.5);
+      const raw = clamp((t - 4.6) / .24);
+      const u = raw - 1;
+      const p = 1 + 2.9*u*u*u + 1.9*u*u; // may overshoot
+      const size = mix(.3, 1, clamp(raw*5));
+      const stretch = Math.sin(clamp(raw*1.4)*Math.PI);
+      result.push({
+        x: mix(mouth, target, p),
+        y: -70 * (1 - clamp(raw*2)),
+        opacity: clamp(raw*40),
+        scale: size * (1 + stretch*.6),
+        sy: size * (1 - stretch*.2),
+        blur: stretch*4
+      });
+    }
+    // A tiny final optical settle gives the wordmark a deliberate finish.
+    return result.map((v, i) => ({ ...v, x: mix(v.x, i < 2 ? final[i].x : (i < 8 ? v.x : final[i-6].x), settle) }));
+  }
+
+  // ---------- effects: every frame is a pure function of t, so replay is exact ----------
+  const back = document.getElementById('yjw-back');
+  const front = document.getElementById('yjw-front');
+  const rnd = n => { const v = Math.sin(n*127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  function add(parent, tag, attrs) {
+    const el = document.createElementNS(NS, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    parent.appendChild(el);
+    return el;
+  }
+  const line = (x1,y1,x2,y2,w,o) => add(back, 'line', { x1, y1, x2, y2, 'stroke-width': w, opacity: o });
+
+  // Saliva: plain dots on ballistic arcs.
+  function saliva(t, x, y) {
+    const age = t - 4.62;
+    if (age <= 0 || age > 1.3) return;
+    for (let i = 0; i < 34; i++) {
+      const a = -1.15 + rnd(i)*1.85, v = 420 + rnd(i+50)*900, life = .55 + rnd(i+90)*.7;
+      if (age > life) continue;
+      const drag = (1 - Math.exp(-2.6*age)) / 2.6;
+      const vx = Math.cos(a)*v, vy = Math.sin(a)*v - 140;
+      const dx = x + vx*drag, dy = y + vy*drag + 650*age*age;
+      const r = (4 + rnd(i+7)*8) * (1 - .4*age/life);
+      const decay = Math.exp(-2.6*age), nx = vx*decay, ny = vy*decay + 1300*age;
+      const speed = Math.hypot(nx, ny);
+      const dot = add(front, 'circle', { r, fill:'#fff', opacity:clamp((life-age)/.18), transform:`translate(${dx} ${dy}) rotate(${Math.atan2(ny,nx)*180/Math.PI})` });
+      if (speed > 180) dot.setAttribute('filter', `url(#yjwdot${Math.min(3, Math.floor((speed-180)/220))})`);
+    }
+  }
+  // Suction wind: soft curved strands flowing into the J.
+  function wind(t, x, y) {
+    [[-190,0],[-115,.16],[-45,.06],[40,.22],[115,.1],[185,.28]].forEach(([dy,delay]) => {
+      const p = (t - 1.78 - delay) / .55;
+      if (p <= 0 || p >= 1) return;
+      add(back, 'path', {
+        d:`M${x+760} ${y+dy} C${x+520} ${y+dy*1.35} ${x+300} ${y+dy*.15} ${x} ${y+dy*.08}`,
+        pathLength:100, 'stroke-width':4, 'stroke-dasharray':'38 200',
+        'stroke-dashoffset':mix(38,-100,soft(p)), opacity:Math.sin(p*Math.PI)*.34 });
+    });
+  }
+  function effects(t, v) {
+    back.textContent = ''; front.textContent = '';
+    const jx = CX + v[1].x, mid = BASE - 80;
+    wind(t, jx + 55, mid);
+    // Tapik: three short strokes where Y touches J.
+    const tp = (t - 3.52) / .3;
+    if (tp > 0 && tp < 1) {
+      const x = (CX + v[0].x + jx)/2 + 14, y = BASE - 172;
+      [-2.2, -1.57, -.94].forEach(a => {
+        const r = 14 + 16*smooth(tp), l = 24*(1 - tp*.5);
+        line(x + Math.cos(a)*r, y + Math.sin(a)*r, x + Math.cos(a)*(r+l), y + Math.sin(a)*(r+l), 6, Math.sin(Math.PI*tp));
+      });
+    }
+    saliva(t, jx + 55, mid + 25);
+  }
+
+  // Ending zoom: find the middle of the t's stem in whatever font this device uses.
+  const stem = (() => {
+    const c = document.createElement('canvas');
+    c.width = 300; c.height = 300;
+    const g = c.getContext('2d');
+    g.font = font; g.textAlign = 'center'; g.fillText('t', 150, 230);
+    const row = g.getImageData(0, 230-60, 300, 1).data;
+    let best = { x: 0, w: 28 }, run = 0, len = 0;
+    for (let x = 0; x < 300; x++) {
+      if (row[x*4+3] > 128) { run++; if (run > len) { len = run; best = { x: x - (run-1)/2 - 150, w: run }; } }
+      else run = 0;
+    }
+    return best;
+  })();
+  const scene = document.getElementById('yjw-scene');
+  const cover = document.createElementNS(NS, 'rect');
+  Object.entries({ x:-20000, y:-20000, width:42000, height:42000, fill:'#fff' }).forEach(([k,v]) => cover.setAttribute(k,v));
+  svg.appendChild(cover);
+
+  function zoom(t) {
+    const p = clamp((t-7)/.45);
+    cover.setAttribute('opacity', clamp((p-.93)/.07));
+    if (!p) { scene.removeAttribute('transform'); return; }
+    const m = Math.min(svg.clientWidth/1920, svg.clientHeight/1080) || 1;
+    const max = Math.max(svg.clientWidth/m/stem.w, svg.clientHeight/m/60) * 1.3;
+    const z = Math.pow(max, p*p); // starts gently, then rushes in
+    const tx = CX + final[3].x + stem.x, ty = BASE - 60;
+    const away = 1 - smooth(clamp(p*1.6)); // glide the t to the centre of the screen
+    const ox = 960 + (tx-960)*away, oy = 540 + (ty-540)*away;
+    scene.setAttribute('transform', `translate(${ox} ${oy}) scale(${z}) translate(${-tx} ${-ty})`);
+  }
+
+  function render(t) {
+    const values = state(t);
+    effects(t, values);
+    zoom(t);
+    const before = state(Math.max(0, t - 1/60));
+    values.forEach((v, i) => {
+      const el = nodes[i], u = before[i];
+      el.setAttribute('transform', `translate(${CX + v.x} ${BASE + (v.y || 0)}) rotate(${v.rot || 0}) scale(${v.scale}, ${v.sy ?? v.scale})`);
+      el.setAttribute('opacity', String(v.opacity));
+      // Smear length follows the distance travelled since the previous frame.
+      const amount = (d, s) => Math.min(26, Math.abs(d)*.45) / Math.max(.2, Math.abs(s));
+      const bx = amount(v.x - u.x + ((v.rot||0) - (u.rot||0))*2, v.scale);
+      const by = amount((v.y||0) - (u.y||0), v.sy ?? v.scale);
+      if (bx > .5 || by > .5) {
+        letterBlur[i].setAttribute('stdDeviation', `${bx.toFixed(2)} ${by.toFixed(2)}`);
+        el.setAttribute('filter', `url(#yjwmb${i})`);
+      } else el.removeAttribute('filter');
+    });
+  }
+
+  const box = document.getElementById('yjw');
+  let done = false, begun = false;
+  function close() {
+    if (done) return;
+    done = true;
+    cancelAnimationFrame(raf);
+    window.removeEventListener('keydown', onKey, true);
+    box.classList.add('out');
+    setTimeout(() => box.remove(), 500);
+  }
+  function play() {
+    if (begun || done) return;
+    begun = true;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { render(7); setTimeout(close, 1200); return; }
+    const tick = now => {
+      if (!start) start = now;
+      const t = Math.min((now-start)/1000, 7.45);
+      render(t);
+      if (t < 7.45) raf = requestAnimationFrame(tick); else close();
+    };
+    raf = requestAnimationFrame(tick);
+    setTimeout(close, 10000); // safety: never leave the app covered
+  }
+  // Keys skip the intro and do not reach the app underneath.
+  function onKey(e) { e.preventDefault(); e.stopImmediatePropagation(); close(); }
+  window.addEventListener('keydown', onKey, true);
+  box.addEventListener('click', close);
+  render(0);
+  // Wait for the app to finish loading so the animation does not stutter.
+  if (document.readyState === 'complete') play();
+  else { window.addEventListener('load', play); setTimeout(play, 2500); }
+})();
+</script>
+
 
 <div id="fur" aria-hidden="true"><div class="fl f1"></div><div class="fl f2"></div><div class="amb"></div><div class="glow"></div><div class="light"></div><div class="grain"></div><div class="vig"></div></div>
 <div id="app">
