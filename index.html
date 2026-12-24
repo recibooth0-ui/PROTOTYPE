@@ -1759,16 +1759,36 @@ function zw(sink){const enc=new TextEncoder(),cen=[];let off=0;
   if(big){const at=off,r=new DataView(new ArrayBuffer(56)),l=new DataView(new ArrayBuffer(20));u32(r,0,0x06064b50);u64(r,4,44);u16(r,12,45);u16(r,14,45);u64(r,24,n);u64(r,32,n);u64(r,40,csz);u64(r,48,cs);u32(l,0,0x07064b50);u64(l,8,at);u32(l,16,1);await put(r.buffer);await put(l.buffer)}
   const q=new DataView(new ArrayBuffer(22));u32(q,0,0x06054b50);u16(q,8,big?0xFFFF:n);u16(q,10,big?0xFFFF:n);u32(q,12,big?0xFFFFFFFF:csz);u32(q,16,big?0xFFFFFFFF:cs);await put(q.buffer)}}}
 const dl=(b,n)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
+/* iOS in-app browsers (Bluefy) ignore <a download>: hand files to the share sheet from a fresh tap */
+const canFiles=f=>{try{return!!(navigator.share&&navigator.canShare&&navigator.canShare({files:f}))}catch(e){return false}};
+const ask=(msg,label,files,alt)=>new Promise(res=>{const o=document.createElement('div');
+ o.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:24px';
+ const c=document.createElement('div');c.style.cssText='background:#fff;color:#222;border-radius:24px;padding:28px;max-width:420px;width:100%;display:flex;flex-direction:column;gap:14px;text-align:center';
+ const m=document.createElement('p');m.textContent=msg;c.appendChild(m);
+ const done=v=>{o.remove();res(v)},btn=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='padding:16px;border-radius:40px;border:1px solid #888;background:#f4f4f4;color:#222;font:600 16px inherit';b.onclick=fn;c.appendChild(b)};
+ if(files)btn(label,async()=>{try{await navigator.share({files});done('ok')}catch(e){m.textContent=e.name=='AbortError'?'Not saved yet. Tap the button to try again.':'Sharing failed: '+e.message}});
+ if(alt)btn(alt,()=>done('alt'));
+ btn('Cancel',()=>done('cancel'));o.appendChild(c);document.body.appendChild(o)});
+async function sharePhotos(list){const all=list.map(x=>new File([x.b],x.n.replace(/\//g,'_'),{type:'image/jpeg'}));
+ if(!canFiles(all.slice(0,1)))return ask('This browser cannot share files, so nothing was saved. Your photos are still in the app.');
+ const N=10,t=Math.ceil(all.length/N);
+ for(let i=0;i<t;i++){if(await ask('Photos '+(i*N+1)+' to '+Math.min(all.length,(i+1)*N)+' of '+all.length+'. In the share sheet, choose Save Images or Save to Files.','Save photos ('+(i+1)+' of '+t+')',all.slice(i*N,(i+1)*N))!='ok')return false}
+ return true}
 api._exp=async(all,evn)=>{try{const E=evn||ev(),ss=(await run('sessions','readonly',s=>s.getAll())).filter(s=>all||s.event==E).sort((a,b)=>(a.event>b.event?1:a.event<b.event?-1:0)||a.t-b.t);if(!ss.length)return toast('No saved sessions yet');
- const dirMode=!!window.showDirectoryPicker,lim=dirMode?LIM():Math.min(LIM(),1610612736),parts=[],files=async s=>{const bs=await run('blobs','readonly',b=>b.index('sid').getAll(s.id)),d=sn(s.event)+'/'+stamp(s.t)+'_'+String(s.id).slice(-4)+'/';return api.lay(bs).map(({b,p})=>({n:d+p,b:b.blob}))};
+ const dirMode=!!window.showDirectoryPicker,ios=!dirMode&&!!navigator.share,lim=dirMode?LIM():Math.min(LIM(),ios?262144000:1610612736),parts=[],files=async s=>{const bs=await run('blobs','readonly',b=>b.index('sid').getAll(s.id)),d=sn(s.event)+'/'+stamp(s.t)+'_'+String(s.id).slice(-4)+'/';return api.lay(bs).map(({b,p})=>({n:d+p,b:b.blob}))};
  toast('Checking size…');let cur=null;
  for(const s of ss){const sz=(await files(s)).reduce((a,x)=>a+x.b.size,0);if(!cur||cur.ev!=s.event||(cur.n&&cur.sz+sz>lim)){cur={ev:s.event,sz:0,n:0,s:[]};parts.push(cur)}cur.s.push(s);cur.sz+=sz;cur.n++}
  let root=null;if(dirMode){try{root=await showDirectoryPicker({mode:'readwrite',id:'pbexport'})}catch(e){if(e.name=='AbortError')return}}
  const per={},day=stamp(Date.now()).slice(0,8);
  for(let k=0;k<parts.length;k++){const p=parts[k],tot=parts.filter(x=>x.ev==p.ev).length,i=per[p.ev]=(per[p.ev]||0)+1,name=sn(p.ev)+'_backup_'+day+(tot>1?'_part'+i:'')+'.zip';toast('Exporting '+(k+1)+' of '+parts.length+'…');
   if(root){const w=await(await root.getFileHandle(name,{create:true})).createWritable(),z=zw(x=>w.write(x));try{for(const s of p.s)for(const f of await files(s))await z.add(f.n,f.b);await z.end();await w.close()}catch(e){try{await w.abort()}catch(_){}throw e}}
-  else{const ch=[],z=zw(x=>{ch.push(x)});for(const s of p.s)for(const f of await files(s))await z.add(f.n,f.b);await z.end();dl(new Blob(ch,{type:'application/zip'}),name);await sleep(1500)}}
- toast(parts.length+' ZIP file'+(parts.length>1?'s':'')+' exported')}catch(e){toast('Backup failed: '+(e&&e.message||e));console.warn(e)}};
+  else{const ch=[],z=zw(x=>{ch.push(x)});for(const s of p.s)for(const f of await files(s))await z.add(f.n,f.b);await z.end();const zb=new Blob(ch,{type:'application/zip'});
+   if(!ios){dl(zb,name);await sleep(1500);continue}
+   const zf=[new File([zb],name,{type:'application/zip'})],ok=canFiles(zf),
+    r=await ask(ok?name+' is ready ('+Math.ceil(zb.size/1048576)+' MB). Tap Save ZIP, then choose Save to Files.':'This browser cannot share ZIP files. You can save the photos instead.','Save ZIP',ok?zf:null,'Save photos instead');
+   if(r=='cancel')return toast('Export stopped');
+   if(r=='alt'){const L=[];for(const q of parts.slice(k))for(const s of q.s)L.push(...await files(s));if(await sharePhotos(L)===true)toast('Photos sent to the share sheet');return}}}
+ toast(ios?'Done. Check the folder you chose in Files.':parts.length+' ZIP file'+(parts.length>1?'s':'')+' downloaded')}catch(e){toast('Backup failed: '+(e&&e.message||e));console.warn(e)}};
 return api})();
 </script>
 <script>
