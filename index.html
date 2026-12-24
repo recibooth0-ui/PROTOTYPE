@@ -4369,16 +4369,24 @@ sbody=function(){old.apply(this,arguments);
  pane.prepend(box)};
 applyRes();
 })();
-</script><style id="portraitCamFix">
-/* portrait: full screen camera while shooting; the strip with Retake appears only after the last photo */
-.yj-port #shoot:not([data-ph="rev"]) .y-body{position:absolute!important;inset:0!important;margin:0!important;gap:0!important}
-.yj-port #shoot:not([data-ph="rev"]) .y-body>aside{display:none!important}
-.yj-port #shoot:not([data-ph="rev"]) .y-camcol{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;aspect-ratio:auto!important;background:#000}
-.yj-port #shoot:not([data-ph="rev"]) #cam{border:0!important;border-radius:0!important}
-.yj-port #shoot:not([data-ph="rev"]) .y-top{position:relative;z-index:6;pointer-events:none}
-.yj-port #shoot:not([data-ph="rev"]) .y-top .y-tl,.yj-port #shoot:not([data-ph="rev"]) #sess{visibility:hidden}
-.yj-port #shoot[data-ph="rev"] .y-body>aside{flex:1 1 0!important;height:auto!important;min-height:0!important;max-height:none!important}
-.yj-port #shoot[data-ph="rev"] .y-camcol{flex:0 0 300px!important;height:300px!important;min-height:0!important;aspect-ratio:auto!important}
+</script><style id="fullCamCss">
+/* full-screen camera; the strip layout sits on top: faint while shooting, solid when reviewing */
+#shoot .y-body{position:absolute!important;inset:0!important;display:block!important;margin:0!important;gap:0!important}
+#shoot .y-camcol{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;aspect-ratio:auto!important;background:#000}
+#shoot #cam{width:100%!important;height:100%!important;aspect-ratio:auto!important;border:0!important;border-radius:0!important}
+#shoot #shView{object-fit:contain!important}
+#shoot #strip{position:absolute!important;z-index:6;left:24px!important;top:130px!important;bottom:32px!important;width:26%!important;height:auto!important;min-height:0!important;max-height:none!important;flex-direction:column!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;pointer-events:none}
+#shoot #strip::before,#shoot #strip::after{display:none!important}
+#shoot #strip>*{opacity:.35;transition:opacity .5s}
+#shoot[data-ph="rev"] #strip{pointer-events:auto}
+#shoot[data-ph="rev"] #strip>*{opacity:1}
+.yj-port #shoot #strip{width:36%!important;left:16px!important}
+#shoot .y-top h1,#shoot .y-top .y-rvhint{color:#fff!important;-webkit-text-fill-color:#fff!important;background:none!important;opacity:1!important}
+#shoot .y-top{position:relative;z-index:8;pointer-events:none;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+#shoot:not([data-ph="rev"]) .y-top .y-tl,#shoot:not([data-ph="rev"]) #sess{visibility:hidden}
+#shoot[data-ph="rev"] .y-rcol{display:flex!important;position:absolute!important;z-index:8;right:32px;bottom:32px;width:240px!important;margin:0!important}
+#shoot:not([data-ph="rev"]) .y-rcol{display:none!important}
+#yjst2 .y-flyi{z-index:9}
 </style>
 <script>
 if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(r=>r.active.postMessage({cache:location.href.split("#")[0]})).catch(()=>{});
