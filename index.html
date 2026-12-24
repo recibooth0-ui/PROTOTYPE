@@ -1985,8 +1985,11 @@ async function shoot(){if(!stream||!stream.active||!$('#vid').videoWidth){await 
   if(id!==run)return;$('#cnt').textContent='';if(!stream||!stream.active){$('#go').hidden=false;toast('Camera connection lost. Reconnecting…');camLost();return}const f=$('#fl');f.classList.add('on');setTimeout(()=>f.classList.remove('on'),120);S.shots[i]=snap();PB.saveShot(S,i);shPop=i;stripRender();window.yjFly&&yjFly(i);
   if(k<list.length-1)await sleep(cfg.gap*1000)}
  const again=S.retake>=0;S.retake=-1;await PB.saveRaw(S);if(id!==run)return;review(again)}
+/* shape (width / height) of the photo slot for shot i; the camera preview uses the same shape */
+function slotAR(i){const v=$('#vid'),va=v.videoWidth&&v.videoHeight?v.videoWidth/v.videoHeight:4/3;if(cfg.layout=='tpl')return(typeof TS!='undefined'&&TS.slotAR&&TS.slotAR(Math.max(0,i)))||va;const L=LAY[cfg.layout]||LAY.strip4;return L.sw/L.sh}
+function camFit(i){$('#shoot').style.setProperty('--slotr',slotAR(i).toFixed(4))}
 function snap(){return gradeCv(snap0())}
-function snap0(){const v=$('#vid'),vw=v.videoWidth||1280,vh=v.videoHeight||960,tpl=cfg.layout=='tpl',k=Math.min(1,1920/Math.max(vw,vh)),W=tpl?Math.round(vw*k):(vh>=1080?1440:960),H=tpl?Math.round(vh*k):(vh>=1080?1080:720),o=document.createElement('canvas');o.width=W;o.height=H;const x=o.getContext('2d');if(cfg.mirror){x.translate(W,0);x.scale(-1,1)}if(tpl)x.drawImage(v,0,0,W,H);else cover(x,v,0,0,W,H);return o}
+function snap0(){const v=$('#vid'),vw=v.videoWidth||1280,vh=v.videoHeight||960,tpl=cfg.layout=='tpl',k=Math.min(1,1920/Math.max(vw,vh)),H=tpl?Math.round(vh*k):(vh>=1080?1080:720),W=tpl?Math.round(vw*k):Math.round(H*slotAR(shCurI)),o=document.createElement('canvas');o.width=W;o.height=H;const x=o.getContext('2d');if(cfg.mirror){x.translate(W,0);x.scale(-1,1)}if(tpl)x.drawImage(v,0,0,W,H);else cover(x,v,0,0,W,H);return o}
 
 /* color adjustments (WebGL, same shader for live view and captured photos) */
 const BN=['red','orange','yellow','green','aqua','blue','purple','magenta'],CEN=[0,30,60,120,180,240,270,300],WID=[30,30,40,60,60,60,35,50],
@@ -2044,7 +2047,7 @@ function mkGL(cv){const gl=cv.getContext('webgl',{preserveDrawingBuffer:true,ant
 let gL=null,gL2=null,gC=null,cmpOn=0;
 function gradeCv(o){if(!gC||idn(adjV()))return o;gC.render(o,o.width,o.height,[1,1,0,0],0);const r=document.createElement('canvas');r.width=o.width;r.height=o.height;r.getContext('2d').drawImage(gC.cv,0,0);r.raw=o;return r}
 function liveInit(){const cv=$('#gview'),c2=$('#gview2'),v=$('#vid');gL=mkGL(cv);gC=mkGL(document.createElement('canvas'));gL2=mkGL(c2);if(!gL){cv.hidden=true;c2.hidden=true;return}
- const fr=(g,el,raw)=>{const va=v.videoWidth/v.videoHeight,tp=cfg.layout=='tpl',ar=tp?va:4/3,w=Math.min(camO().pv,el.clientWidth||camO().pv)|0,h=Math.max(1,Math.round(w/ar)),sx=!tp&&va>4/3?4/3/va:1,sy=!tp&&va<=4/3?va*3/4:1; /* same framing as the captured photo: template layouts keep the camera's own shape, the other layouts crop to 4:3 */
+ const fr=(g,el,raw)=>{const va=v.videoWidth/v.videoHeight,tp=cfg.layout=='tpl',R=tp?va:slotAR(shCurI),ar=$('#cadj').classList.contains('on')&&!tp?4/3:R,w=Math.min(camO().pv,el.clientWidth||camO().pv)|0,h=Math.max(1,Math.round(w/ar)),sx=!tp&&va>ar?ar/va:1,sy=!tp&&va<=ar?va/ar:1; /* same framing as the captured photo: template layouts keep the camera's own shape, the other layouts crop to 4:3 */
   g.render(v,w,h,[sx,sy,(1-sx)/2,(1-sy)/2],cfg.mirror?1:0,raw)},
  tick=()=>{v.requestVideoFrameCallback?v.requestVideoFrameCallback(tick):requestAnimationFrame(tick);
   if(document.hidden||!v.videoWidth)return;const pf=camO().pfps,nw=performance.now();if(pf){if(nw-(tick.lf||0)<800/pf)return;tick.lf=nw}const raw=cmpOn||idn(adjV());
@@ -2098,17 +2101,17 @@ function stripRender(){const st=$('#strip');if(!st)return;const sh=(S&&S.shots)|
   st.innerHTML=`<div class="y-lw"><div class="y-lay" style="--ar:${LY.W/LY.H}"><img class="lb" alt="" src="${LY.below}"><div class="y-ls">${s1}</div>${LY.above?`<img class="y-lt" alt="" src="${LY.above}">`:''}<div class="y-ls y-ls2">${s2}</div></div></div>`}
  shPop=-1;st.onclick=shStripClick;window.yjSync&&yjSync()}
 function shHideView(){shVi=-1;const v=$('#shView');if(v)v.hidden=true;$('#shoot').dataset.view=''}
-function shShowPhoto(i){if($('#shoot').dataset.ph!='rev')return;const p=S&&S.shots&&S.shots[i];if(!p||!p.width)return;const v=$('#shView');if(v.width!=p.width||v.height!=p.height){v.width=p.width;v.height=p.height}const x=v.getContext('2d');x.clearRect(0,0,v.width,v.height);x.drawImage(p,0,0);v.hidden=false;shVi=i;$('#shoot').dataset.view='1';stripRender()}
+function shShowPhoto(i){if($('#shoot').dataset.ph!='rev')return;camFit(i);const p=S&&S.shots&&S.shots[i];if(!p||!p.width)return;const v=$('#shView');if(v.width!=p.width||v.height!=p.height){v.width=p.width;v.height=p.height}const x=v.getContext('2d');x.clearRect(0,0,v.width,v.height);x.drawImage(p,0,0);v.hidden=false;shVi=i;$('#shoot').dataset.view='1';stripRender()}
 function shStripClick(e){if(e.target.closest('.rtk'))return;const s=e.target.closest('.slot.has');if(s)shShowPhoto(+s.dataset.i)}
 const fmtT=v=>{v=Math.max(0,Math.round(v));return Math.floor(v/60)+':'+String(v%60).padStart(2,'0')};
 function sessTotal(){const L=LAY[cfg.layout]||LAY.strip4;return L.shots*cfg.timer+(L.shots-1)*cfg.gap+cfg.retake+3}
 function sessDraw(){const ph=$('#shoot').dataset.ph;$('#sessT').textContent=fmtT(revLeft);$('#sessL').textContent=ph=='ret'?'Paused':ph=='rev'?'Time left':'Session';$('#sess').classList.toggle('low',ph=='rev'&&revLeft<=10)}
 function sessRun(){clearInterval(rt);sessDraw();rt=setInterval(()=>{const ph=$('#shoot').dataset.ph;if(ph=='ret')return;revLeft--;if(ph=='cap'&&revLeft<1)revLeft=1;sessDraw();if(revLeft<=0){clearInterval(rt);go('filters')}},1000)}
-function shSet(ph,cur){$('#shoot').dataset.ph=ph;shCurI=cur;if(ph!='rev')shHideView();$('#go').hidden=ph=='cap'||ph=='rev';$('#goFilter').hidden=ph!='rev';
+function shSet(ph,cur){$('#shoot').dataset.ph=ph;shCurI=cur;camFit(cur);if(ph!='rev')shHideView();$('#go').hidden=ph=='cap'||ph=='rev';$('#goFilter').hidden=ph!='rev';
  if(ph=='rev')$('#stitle').textContent='Happy with them?';
  if(ph=='ready')revLeft=sessTotal();
  stripRender();sessDraw();window.yjPhase&&yjPhase(ph)}
-function shCur(i){shCurI=i;stripRender()}
+function shCur(i){shCurI=i;camFit(i);stripRender()}
 function shBegin(){const r=S.retake>=0;shSet(r?'ret':'cap',r?S.retake:0);if(!r){revLeft=sessTotal();sessRun()}}
 function shRetake(i){if($('#shoot').dataset.ph!='rev')return;S.retake=i;window.__yjLast=i;toShoot()}
 function review(resume){
@@ -2709,6 +2712,7 @@ async function pickCards(){await SEED;const tk=++pcT;let all=[];try{all=(await d
 Object.assign(api,{openLayout,lmBase,lmLoad,lmDel,lmSave,lmSlot:addImageSlot,lmDesign:el=>addImg(el,'overlay'),pickCards,
  syncRep(){const l=sel;if(!l||l.type!='slot'||l.rep)return;T.layers.forEach(r=>{if(r.type=='slot'&&r.rep==l.ord)for(const k of['y','w','h','r','ar','lk','mask','rad','sides','fit','bw','bc','sh','op','zoom','ox','oy'])r[k]=l[k]});ui()}});
 api.ui2=applyUI;applyUI();
+api.slotAR=i=>{if(!cur)return 0;const sl=cur.layers.filter(l=>l.type=='slot'&&!l.rep),r=ranks(cur),l=sl.find(z=>r.get(z)==i);return l&&l.fit!='fit'?l.w/l.h:0};
 api.guide=i=>{const g=$('#cg');if(!g)return;if(cfg.layout!='tpl'||!cur){g.hidden=true;return}const sl=cur.layers.filter(l=>l.type=='slot'),r=ranks(cur),l=sl.find(z=>r.get(z)==i);const v=$('#vid');const ca=(v.videoWidth&&v.videoHeight)?v.videoWidth/v.videoHeight:4/3;if(!l){g.hidden=true;return}const sa=l.w/l.h;g.hidden=false;if(sa>=ca){g.style.width='100%';g.style.height=(ca/sa*100)+'%'}else{g.style.height='100%';g.style.width=(sa/ca*100)+'%'}};
 /* left strip on the camera screen: the chosen Design layout as a small preview (art below / above the photos + slot rectangles) */
 const SLC={k:'',v:null};
@@ -3880,7 +3884,7 @@ try{new MutationObserver(()=>{const on=!!$('#cnt').textContent,w=$('#yjRingW');i
 /* dots, preview label, hide the flying photo's slot image */
 let flyI=-1;
 window.yjRatio=function(){try{const v=$('#vid'),r=(cfg.layout=='tpl'&&v&&v.videoWidth&&v.videoHeight)?v.videoWidth/v.videoHeight:4/3;$('#shoot').style.setProperty('--camr',r.toFixed(4))}catch(e){}};
-try{$('#vid').addEventListener('loadedmetadata',()=>window.yjRatio())}catch(e){}
+try{$('#vid').addEventListener('loadedmetadata',()=>{window.yjRatio();camFit(shCurI)})}catch(e){}
 window.yjSync=function(){try{window.yjRatio();const L=(LAY[cfg.layout]||LAY.strip4),n=L.shots||4,sh=(S&&S.shots)||[],d=$('#yjDots');
  if(d){if(d.children.length!==n)d.innerHTML='<i></i>'.repeat(n);[...d.children].forEach((e,i)=>e.dataset.s=i===shCurI?'now':(sh[i]&&sh[i].width?'done':''))}
  const ph=$('#shoot').dataset.ph,pc=$('#yjPcap');if(pc)pc.textContent=ph==='rev'?(shVi>=0?'Photo '+(shVi+1):''):'Camera preview';
@@ -3888,7 +3892,7 @@ window.yjSync=function(){try{window.yjRatio();const L=(LAY[cfg.layout]||LAY.stri
 window.yjPhase=function(ph){const m={ready:'Press start when you are ready',ret:'Press start when you are ready',cap:'Look at the camera',rev:''};const h=$('#yjRevHint');if(h)h.textContent=ph==='rev'?'Tap a photo to view it. Press Retake to shoot it again.':'';yjCapSet(m[ph]||'');yjSync()};
 /* the photo flies from the preview into its slot */
 window.yjFly=function(i){try{if(RM)return;const st=$('#yjst2'),sc=window.__yjs||1,cam=$('#cam'),slot=document.querySelector('#strip .slot[data-i="'+i+'"]'),img=slot&&slot.querySelector('img');if(!img||!st)return;
- const s=st.getBoundingClientRect(),a=cam.getBoundingClientRect(),b=slot.getBoundingClientRect();
+ const s=st.getBoundingClientRect(),a=$('#vid').getBoundingClientRect(),b=slot.getBoundingClientRect();
  const f=document.createElement('div');f.className='y-flyi';f.style.backgroundImage='url("'+img.src+'")';st.appendChild(f);flyI=i;img.style.opacity=0;
  const A={left:(a.left-s.left)/sc+7+'px',top:(a.top-s.top)/sc+7+'px',width:a.width/sc-14+'px',height:a.height/sc-14+'px',borderRadius:'21px'},B={left:(b.left-s.left)/sc+'px',top:(b.top-s.top)/sc+'px',width:b.width/sc+'px',height:b.height/sc+'px',borderRadius:'14px'};
  const done=()=>{f.remove();if(flyI===i)flyI=-1;const im=document.querySelector('#strip .slot[data-i="'+i+'"] img');if(im)im.style.opacity=''};
@@ -4387,6 +4391,10 @@ applyRes();
 #shoot[data-ph="rev"] .y-rcol{display:flex!important;position:absolute!important;z-index:8;right:32px;bottom:32px;width:240px!important;margin:0!important}
 #shoot:not([data-ph="rev"]) .y-rcol{display:none!important}
 #yjst2 .y-flyi{z-index:9}
+/* camera preview = same shape as the photo slot (no dashed guide) */
+#shoot #cam{container-type:size;background:#000!important}
+#shoot #cam video,#shoot #cam #gview,#shoot #cam #shView{position:absolute!important;inset:0!important;margin:auto!important;width:min(100cqw,calc(100cqh * var(--slotr,1.3333)))!important;height:min(100cqh,calc(100cqw / var(--slotr,1.3333)))!important;object-fit:cover!important}
+#shoot #cg{display:none!important}
 </style>
 <script>
 if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(r=>r.active.postMessage({cache:location.href.split("#")[0]})).catch(()=>{});
