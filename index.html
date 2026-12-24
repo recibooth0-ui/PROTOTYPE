@@ -1812,7 +1812,8 @@ function pbPick(w,h,dpi){dpi=dpi||pbDpi(w,h);const a=Math.min(w,h)/dpi,b=Math.ma
  else if(!p){const score=z=>Math.abs(Math.log(a/z[2]))+Math.abs(Math.log(b/z[3]));p=PSZ.reduce((m,z)=>score(z)<score(m)?z:m)}
  const land=w>h;return{key:p[0],name:p[1],pw:+(land?p[3]:p[2]).toFixed(3),ph:+(land?p[2]:p[3]).toFixed(3)}}
 /* strip -> canvas shaped exactly like the paper, image covering it plus bleed on all sides */
-function pbSheet(src,dpi){const P=pbPick(src.width,src.height,dpi),k=Math.max((P.pw+2*BLEED_IN)/src.width,(P.ph+2*BLEED_IN)/src.height),cv=document.createElement('canvas');
+/* fill the paper only when the shapes nearly match; otherwise show the whole strip (white margins) so nothing is cut */
+function pbSheet(src,dpi){const P=pbPick(src.width,src.height,dpi),r=(P.pw/src.width)/(P.ph/src.height),k=Math.max(r,1/r)>1.04?Math.min(P.pw/src.width,P.ph/src.height):Math.max((P.pw+2*BLEED_IN)/src.width,(P.ph+2*BLEED_IN)/src.height),cv=document.createElement('canvas');
  cv.width=Math.round(P.pw/k);cv.height=Math.round(P.ph/k);const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.imageSmoothingQuality='high';x.drawImage(src,(cv.width-src.width)/2,(cv.height-src.height)/2);
  return{...P,cv}}
 function pbPageCss(P,multi){let st=$('#pgs');if(!st){st=document.createElement('style');st.id='pgs';document.head.appendChild(st)}
@@ -3770,8 +3771,8 @@ const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.re
 async function printJob(){
  const L=LAY[cfg.layout]||{},pv=$('#prev');let src=pv;
  if(L.up==2){src=document.createElement('canvas');src.width=pv.width*2;src.height=pv.height;const x=src.getContext('2d');x.drawImage(pv,0,0);x.drawImage(pv,pv.width,0)}
- const P=pbSheet(src,pbDpi(pv.width,pv.height));src=P.cv;
- if(cfg.printerMode==='portable'){
+ const portable=cfg.printerMode==='portable',P=portable?null:pbSheet(src,pbDpi(pv.width,pv.height));if(P)src=P.cv; /* roll paper: send the whole strip, any length */
+ if(portable){
   if(!window.pbBlePrinter||!window.pbBlePrinter.printImage)throw new Error('Portable printer driver is not loaded. Restart the updated ReciBooth app.');
   if(!window.pbBlePrinterConnection||!window.pbBlePrinterConnection.server.connected)throw new Error('MXW01 is not connected. Open Settings > Print and use Connect / Switch device.');
   show(SPIN+'<h2>Sending to '+E(cfg.blePrinterName||'MXW01')+'…</h2><p>Keep the printer powered on.</p><p id="pbProg"></p>');
