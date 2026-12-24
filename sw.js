@@ -1,5 +1,5 @@
 /* offline copy of ReciBooth: serve the saved copy first, refresh it when online */
-const C='recibooth-v1';
+const C='recibooth-v3';
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('message',e=>{if(e.data&&e.data.cache)e.waitUntil(caches.open(C).then(c=>c.add(e.data.cache)).then(()=>e.source&&e.source.postMessage('offline-ready')))});

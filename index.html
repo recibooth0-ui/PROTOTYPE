@@ -4370,9 +4370,15 @@ sbody=function(){old.apply(this,arguments);
 applyRes();
 })();
 </script><style id="portraitCamFix">
-/* portrait: the camera must fit the space left, never push the controls off screen */
-.yj-port #shoot .y-body>aside{flex:0 0 260px!important;height:260px!important;min-height:0!important}
-.yj-port #shoot .y-camcol{flex:1 1 0!important;min-height:0!important;height:auto!important;aspect-ratio:auto!important}
+/* portrait: full screen camera while shooting; the strip with Retake appears only after the last photo */
+.yj-port #shoot:not([data-ph="rev"]) .y-body{position:absolute!important;inset:0!important;margin:0!important;gap:0!important}
+.yj-port #shoot:not([data-ph="rev"]) .y-body>aside{display:none!important}
+.yj-port #shoot:not([data-ph="rev"]) .y-camcol{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;aspect-ratio:auto!important;background:#000}
+.yj-port #shoot:not([data-ph="rev"]) #cam{border:0!important;border-radius:0!important}
+.yj-port #shoot:not([data-ph="rev"]) .y-top{position:relative;z-index:6;pointer-events:none}
+.yj-port #shoot:not([data-ph="rev"]) .y-top .y-tl,.yj-port #shoot:not([data-ph="rev"]) #sess{visibility:hidden}
+.yj-port #shoot[data-ph="rev"] .y-body>aside{flex:1 1 0!important;height:auto!important;min-height:0!important;max-height:none!important}
+.yj-port #shoot[data-ph="rev"] .y-camcol{flex:0 0 300px!important;height:300px!important;min-height:0!important;aspect-ratio:auto!important}
 </style>
 <script>
 if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(r=>r.active.postMessage({cache:location.href.split("#")[0]})).catch(()=>{});
