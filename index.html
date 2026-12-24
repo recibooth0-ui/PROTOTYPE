@@ -4161,18 +4161,14 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
 
   async function connectOrSwitch() {
     ensureChooser();
-    if (!window.pbBle) {
-      status("BLE bridge is not loaded. Restart the updated ReciBooth desktop app.");
-      return;
-    }
     if (!navigator.bluetooth) {
-      status("Web Bluetooth is disabled. Restart the updated ReciBooth desktop app.");
+      status("This browser has no Bluetooth. Safari cannot connect to this printer: on iPad, open ReciBooth in the Bluefy browser.");
       return;
     }
     const modal = document.getElementById("blePrinterChooser");
-    modal.style.display = "flex";
+    if (window.pbBle) modal.style.display = "flex"; /* browsers show their own device list */
     status("Scanning nearby BLE devices…");
-    removeScanListener = window.pbBle.onDevices(renderDevices);
+    removeScanListener = window.pbBle ? window.pbBle.onDevices(renderDevices) : null;
     clearTimeout(scanTimer);
     scanTimer = setTimeout(() => {
       if (window.pbBle) window.pbBle.cancel();
@@ -4378,4 +4374,8 @@ applyRes();
 .yj-port #shoot .y-body>aside{flex:0 0 260px!important;height:260px!important;min-height:0!important}
 .yj-port #shoot .y-camcol{flex:1 1 0!important;min-height:0!important;height:auto!important;aspect-ratio:auto!important}
 </style>
+<script>
+if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(r=>r.active.postMessage({cache:location.href.split("#")[0]})).catch(()=>{});
+navigator.serviceWorker.addEventListener("message",e=>{if(e.data==="offline-ready"&&window.toast)toast("Ready to use offline")})}
+</script>
 </body></html>
