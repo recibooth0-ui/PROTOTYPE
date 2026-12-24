@@ -4373,4 +4373,9 @@ sbody=function(){old.apply(this,arguments);
  pane.prepend(box)};
 applyRes();
 })();
-</script></body></html>
+</script><style id="portraitCamFix">
+/* portrait: the camera must fit the space left, never push the controls off screen */
+.yj-port #shoot .y-body>aside{flex:0 0 260px!important;height:260px!important;min-height:0!important}
+.yj-port #shoot .y-camcol{flex:1 1 0!important;min-height:0!important;height:auto!important;aspect-ratio:auto!important}
+</style>
+</body></html>
