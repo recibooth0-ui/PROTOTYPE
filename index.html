@@ -7,6 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ReciBooth">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAACVUlEQVR4nO3cwW3bQBBAUTlIDVKrKkGtqgsfcgngfCOWZO8s8V4FO8QnCYjQvJ3P5xP8y6/VB2AucZDEQRIHSRwkcZDEQRIHSRwkcZDEQRIHSRwkcZDEQRIHSRwkcZDEQRIHSRwkcZDEQRIHSRwkcZDEQfq9+gBfc7/fVx/hWZfLZfUR/tfbLn+kPkAWf9sikT1eKwcr47TJRBvEscV1fMD8uabHMf8KPmP4dNPjYKHRcQy/sV5i8oyj42AtcZDEQRIHSRwkcZDEQdrsq+xH1+t19RE+c7vdVh/hcZ4cJHGQxEESB0kcJHGQxEESB0kcJHGQxEESB0kcJHGQxEESB0kcJHGQxEESB0kcJHGQxEESB0kcJHGQxEEavaR28r6sFxq7sNaTgyQOkjhI4iCJg2Szz/ey2YdjEgdJHCRxkMRBEgdJHCRxkMRBEgdJHCRxkMRBEgdJHCRxkMRBEgdJHCRxkMRBEgdJHCRxkMRBEgdJHCSbfdaz2Yf9iIMkDpI4SOIg2ezzvWz24ZjEQRIHSRwkcZDEQRIHSRwkcZDEQRIHSRwkcZDEQRIHSRwkcZDEQRIHSRwkcZDEQRIHSRwkcZDEQRIHyWaf9Wz2YT/iIImDJA6SOEjiIImDJA7S6DjG/jr0QpNnHB0Ha02PY/KN9bzh002P4zT+Cj5s/lwbxHHa4Tp+1RYTjf4q+9EBvtNukcUfm8XBT9rjtcIS4iCJgyQOkjhI4iCJgyQOkjhI4iCJgyQOkjhI4iCJgyQOkjhI4iCJgyQOkjhI4iCJgyQOkjhI4iC9A9j5NjjfNDy2AAAAAElFTkSuQmCC">
 <meta name="format-detection" content="telephone=no">
 <link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@100..150,100..900&family=Playfair+Display:wght@400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -986,6 +988,7 @@ function insets(){
   }catch(e){return{t:0,r:0,b:0,l:0}}
 }
 function viewport(){
+  if(prefs().res==='ipad9')return{w:810,h:1080};
   var iw=W.innerWidth||0,ih=W.innerHeight||0,w=iw,h=ih,v=W.visualViewport;
   /* visualViewport is what the person actually sees (fixes stale sizes after rotating or when browser bars move);
      while pinch-zoomed it is not the layout size, so innerWidth/innerHeight are used then */
@@ -999,7 +1002,7 @@ function viewport(){
 
 /* ---------- 2. classify by what is available, not by device name ---------- */
 function refresh(force){
-  var vp=viewport(),ins=insets(),p=prefs();
+  var vp=viewport(),p=prefs(),ins=p.res==='ipad9'?{t:0,r:0,b:0,l:0}:insets();
   var mode=(p.devmode==='tablet'||p.devmode==='desktop')?p.devmode:'auto';
   var aw=Math.max(1,vp.w-ins.l-ins.r),ah=Math.max(1,vp.h-ins.t-ins.b),ar=aw/ah;
   /* portrait/landscape from the real aspect ratio, with a small dead zone so it never flickers near square */
@@ -4343,4 +4346,31 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
  /* swinging / wind / pointer-sway of the hanging receipt removed: the paper stays still once printed */
 })();
 </script>
-</body></html>
+<style>
+@media screen{html.res-ipad9{background:#000}
+html.res-ipad9 body{position:fixed!important;left:50%;top:50%;width:810px!important;height:1080px!important;transform:translate(-50%,-50%) scale(var(--resk,1))}}
+</style>
+<script>
+/* Settings > General: install as an app + iPad 9th gen portrait resolution */
+(function(){
+function applyRes(){var on=cfg.res==='ipad9',r=document.documentElement,v=window.visualViewport;
+ r.classList.toggle('res-ipad9',on);
+ if(on)r.style.setProperty('--resk',Math.min((v?v.width:innerWidth)/810,(v?v.height:innerHeight)/1080))}
+addEventListener('resize',applyRes);addEventListener('orientationchange',function(){setTimeout(applyRes,300)});
+window.setRes=function(v){cfg.res=v;save();applyRes();YJDev.refresh(true);YJDev.notify();sbody()};
+window.installApp=function(){
+ var safari=/iP(ad|hone|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ ask(location.protocol==='file:'?'Open this page from a web address (https) in Safari first. A file opened from the Files app cannot be installed.'
+ :safari?'In Safari: 1) Tap the Share button (square with an arrow). 2) Tap "Add to Home Screen". 3) Tap "Add". Then open ReciBooth from the new icon. The installed app may start with empty storage, so back up your designs first.'
+ :'Open this page in Safari on your iPad, then tap Share and "Add to Home Screen".')};
+var old=sbody;
+sbody=function(){old.apply(this,arguments);
+ var pane=document.querySelector('#sbody .spane[data-t="General"]');if(!pane)return;
+ var app=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+ var box=document.createElement('div');
+ box.innerHTML='<div class="sec">Install as an app</div><div class="rw"><span class="hint">'+(app?'Already running as an app.':'Add ReciBooth to your Home Screen so it opens full screen, without the Safari bars.')+'</span>'+(app?'':'<button class="btn sm pri" onclick="installApp()">Install as an app</button>')+'</div>'
+ +'<div class="sec">Screen resolution</div><div class="rw"><span>Resolution</span><select aria-label="Screen resolution" onchange="setRes(this.value)"><option value="auto">Auto (fits screen)</option><option value="ipad9"'+(cfg.res==='ipad9'?' selected':'')+'>iPad 9th gen 10.2&quot; portrait (1620 × 2160)</option></select></div><p class="hint">Lays out the app at 810 × 1080 points (1620 × 2160 pixels). Photo and print sizes do not change.</p>';
+ pane.prepend(box)};
+applyRes();
+})();
+</script></body></html>
