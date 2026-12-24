@@ -1758,6 +1758,7 @@ function zw(sink){const enc=new TextEncoder(),cen=[];let off=0;
   const csz=off-cs,big=n>=0xFFFF||cs>=0xFFFFFFFF||csz>=0xFFFFFFFF;
   if(big){const at=off,r=new DataView(new ArrayBuffer(56)),l=new DataView(new ArrayBuffer(20));u32(r,0,0x06064b50);u64(r,4,44);u16(r,12,45);u16(r,14,45);u64(r,24,n);u64(r,32,n);u64(r,40,csz);u64(r,48,cs);u32(l,0,0x07064b50);u64(l,8,at);u32(l,16,1);await put(r.buffer);await put(l.buffer)}
   const q=new DataView(new ArrayBuffer(22));u32(q,0,0x06054b50);u16(q,8,big?0xFFFF:n);u16(q,10,big?0xFFFF:n);u32(q,12,big?0xFFFFFFFF:csz);u32(q,16,big?0xFFFFFFFF:cs);await put(q.buffer)}}}
+const dl=(b,n)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
 api._exp=async(all,evn)=>{try{const E=evn||ev(),ss=(await run('sessions','readonly',s=>s.getAll())).filter(s=>all||s.event==E).sort((a,b)=>(a.event>b.event?1:a.event<b.event?-1:0)||a.t-b.t);if(!ss.length)return toast('No saved sessions yet');
  const dirMode=!!window.showDirectoryPicker,lim=dirMode?LIM():Math.min(LIM(),1610612736),parts=[],files=async s=>{const bs=await run('blobs','readonly',b=>b.index('sid').getAll(s.id)),d=sn(s.event)+'/'+stamp(s.t)+'_'+String(s.id).slice(-4)+'/';return api.lay(bs).map(({b,p})=>({n:d+p,b:b.blob}))};
  toast('Checking size…');let cur=null;
@@ -1767,7 +1768,7 @@ api._exp=async(all,evn)=>{try{const E=evn||ev(),ss=(await run('sessions','readon
  for(let k=0;k<parts.length;k++){const p=parts[k],tot=parts.filter(x=>x.ev==p.ev).length,i=per[p.ev]=(per[p.ev]||0)+1,name=sn(p.ev)+'_backup_'+day+(tot>1?'_part'+i:'')+'.zip';toast('Exporting '+(k+1)+' of '+parts.length+'…');
   if(root){const w=await(await root.getFileHandle(name,{create:true})).createWritable(),z=zw(x=>w.write(x));try{for(const s of p.s)for(const f of await files(s))await z.add(f.n,f.b);await z.end();await w.close()}catch(e){try{await w.abort()}catch(_){}throw e}}
   else{const ch=[],z=zw(x=>{ch.push(x)});for(const s of p.s)for(const f of await files(s))await z.add(f.n,f.b);await z.end();dl(new Blob(ch,{type:'application/zip'}),name);await sleep(1500)}}
- toast(parts.length+' ZIP file'+(parts.length>1?'s':'')+' exported')}catch(e){toast('Backup failed. Free some space or lower the max ZIP size in Settings.');console.warn(e)}};
+ toast(parts.length+' ZIP file'+(parts.length>1?'s':'')+' exported')}catch(e){toast('Backup failed: '+(e&&e.message||e));console.warn(e)}};
 return api})();
 </script>
 <script>
