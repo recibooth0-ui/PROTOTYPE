@@ -639,6 +639,9 @@ h2{font-size:clamp(22px,2.6vw,34px);font-weight:600;letter-spacing:-.005em;line-
 #yjst1 .rb-top{text-align:center;font-size:1.05em;font-weight:700;letter-spacing:.16em}
 #yjst1 h1.rb-title{width:max-content;max-width:none;margin:calc(var(--pu)*7px) auto 0;
  font-family:'Anybody','Arial Black',Impact,sans-serif;font-stretch:150%;font-weight:800;font-size:min(calc(var(--pu)*52px),11.3cqw);line-height:1;letter-spacing:-.02em;white-space:nowrap;color:var(--k);filter:none;text-transform:none}
+#menu #yjst1 h1.rb-title{font-size:min(calc(var(--pu)*52px),11.3cqw);max-width:100%}
+.yj-port #menu #mcU .y-strip{translate:22% 0;scale:.85}
+.yj-port #menu #mcL .y-strip{translate:-22% 0;scale:.85}
 #yjst1 h1.rb-title span{display:inline-block;background:none;-webkit-background-clip:border-box;background-clip:border-box;color:var(--k);animation:none}
 #yjst1 .rb-by{display:flex;align-items:center;gap:.9em;margin-top:.5em;text-align:center;font-size:1.3em;font-weight:700;letter-spacing:.12em}
 #yjst1 .rb-by::before,#yjst1 .rb-by::after{content:"";flex:1;height:.15em;background:var(--k)}
@@ -1206,8 +1209,9 @@ wakeOn();
 #filters .rp-paper{display:flex;justify-content:center;padding:3.4cqw 0 3.4cqw;background:linear-gradient(90deg,#e9e9e9,#f6f6f6 5%,#fff 20%,#fff 85%,#ececec);clip-path:polygon(0 0,100% 0,100% calc(100% - 1.06cqw),97.56% 100%,95.12% calc(100% - 1.06cqw),92.68% 100%,90.24% calc(100% - 1.06cqw),87.80% 100%,85.37% calc(100% - 1.06cqw),82.93% 100%,80.49% calc(100% - 1.06cqw),78.05% 100%,75.61% calc(100% - 1.06cqw),73.17% 100%,70.73% calc(100% - 1.06cqw),68.29% 100%,65.85% calc(100% - 1.06cqw),63.41% 100%,60.98% calc(100% - 1.06cqw),58.54% 100%,56.10% calc(100% - 1.06cqw),53.66% 100%,51.22% calc(100% - 1.06cqw),48.78% 100%,46.34% calc(100% - 1.06cqw),43.90% 100%,41.46% calc(100% - 1.06cqw),39.02% 100%,36.59% calc(100% - 1.06cqw),34.15% 100%,31.71% calc(100% - 1.06cqw),29.27% 100%,26.83% calc(100% - 1.06cqw),24.39% 100%,21.95% calc(100% - 1.06cqw),19.51% 100%,17.07% calc(100% - 1.06cqw),14.63% 100%,12.20% calc(100% - 1.06cqw),9.76% 100%,7.32% calc(100% - 1.06cqw),4.88% 100%,2.44% calc(100% - 1.06cqw),0.00% 100%)}
 #filters .rp-paper #prev{display:block;width:auto;height:auto;max-width:40.4cqw;max-height:108cqw;border-radius:0;box-shadow:none}
 #filters .rp-shade{position:absolute;left:29.12%;width:43.78%;top:0;height:7.4cqw;pointer-events:none;background:linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,.2) 20%,transparent)}
-#filters .rp-feed.go{animation:rpFeed 5.5s linear both}
-@keyframes rpFeed{0%{transform:translateY(-101%);animation-timing-function:cubic-bezier(.3,.6,.4,1)}45%,53%{transform:translateY(-43%);animation-timing-function:cubic-bezier(.25,.6,.3,1)}100%{transform:translateY(0)}}
+#filters .rp-feed.wait{transform:translateY(-101%)}
+#filters .rp-feed.go{animation:rpFeed 3.2s cubic-bezier(.3,.7,.4,1) both}
+@keyframes rpFeed{0%{transform:translateY(-101%)}7.0%,10.0%{transform:translateY(-89.8%)}17.0%,20.0%{transform:translateY(-78.6%)}27.0%,30.0%{transform:translateY(-67.3%)}37.0%,40.0%{transform:translateY(-56.1%)}47.0%,50.0%{transform:translateY(-44.9%)}57.0%,60.0%{transform:translateY(-33.7%)}67.0%,70.0%{transform:translateY(-22.4%)}77.0%,80.0%{transform:translateY(-11.2%)}87.0%,90.0%{transform:translateY(0.9%)}100%{transform:translateY(0)}}
 @media (prefers-reduced-motion:reduce){#filters .rp-feed.go{animation:none}}
 </style>
 </head><body>
@@ -3892,6 +3896,7 @@ yjTitle();try{document.fonts&&document.fonts.load('800 50px Anybody').then(()=>y
  addEventListener('resize',soon);addEventListener('orientationchange',soon);
  try{document.fonts&&document.fonts.ready.then(soon)}catch(e){}
  try{const h=$('#mT'),pe=h&&h.parentElement;if(pe&&window.ResizeObserver)new ResizeObserver(()=>{const w=pe.clientWidth;if(w!==tw){tw=w;soon()}}).observe(pe)}catch(e){}}
+addEventListener('load',()=>[300,1500,8000].forEach(t=>setTimeout(yjTitle,t))); /* refit after layout classes and fonts settle */
 /* caption with the design's little swap animation */
 window.yjCapSet=function(txt){const el=$('#yjCap');if(!el||el.textContent===txt)return;if(RM){el.textContent=txt;return}
  try{el.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-8px)'}],{duration:160}).finished.then(()=>{el.textContent=txt;el.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:420,easing:'cubic-bezier(.22,1,.36,1)'})}).catch(()=>{el.textContent=txt})}catch(e){el.textContent=txt}};
@@ -3925,9 +3930,9 @@ yjSync();
 <script id="kfJs">
 /* Receipt print animation on "Pick a filter": plays when the screen opens; tap the preview to print again. */
 (()=>{const f=document.getElementById('filters');if(!f)return;const pv=f.querySelector('.pv'),p=f.querySelector('.rp-feed');let was=false;
-const play=()=>{p.classList.remove('go');void p.offsetWidth;p.classList.add('go')};
+let tm=0;const play=()=>{clearTimeout(tm);p.classList.remove('go');p.classList.add('wait');tm=setTimeout(()=>requestAnimationFrame(()=>{p.classList.remove('wait');p.classList.add('go')}),350)}; /* let the preview finish drawing first */
 pv.addEventListener('click',play);
-const chk=()=>{const on=f.classList.contains('on');if(on===was)return;was=on;if(on)play();else p.classList.remove('go')};
+const chk=()=>{const on=f.classList.contains('on');if(on===was)return;was=on;if(on)play();else{clearTimeout(tm);p.classList.remove('go','wait')}};
 new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']});chk()})();
 </script>
 <script id="mxw01PrinterJs">
