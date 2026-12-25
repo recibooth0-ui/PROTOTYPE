@@ -4044,7 +4044,7 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
     const bytesPerRow=hd?WIDTH/2:WIDTH/8, raster=new Uint8Array(height*bytesPerRow);
     if(hd){
       // MXW01 gray mode is 4 bits per dot: 0 = white, 15 = black, even dot in the high nibble.
-      for(let p=0;p<gray.length;p++){const ink=Math.max(0,Math.min(15,Math.round((255-gray[p])/17)));raster[p>>1]|=p&1?ink:ink<<4;}
+      for(let p=0;p<gray.length;p++){const ink=Math.max(0,Math.min(15,Math.round(15*Math.pow(Math.max(0,255-gray[p])/255,1.6)))); /* HD brightness: higher exponent = lighter, 1 = original */raster[p>>1]|=p&1?ink:ink<<4;}
       return {height,raster,bytesPerRow,density};
     }
     for(let y=0;y<height;y++)for(let x=0;x<WIDTH;x++){
