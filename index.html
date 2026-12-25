@@ -4090,13 +4090,13 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
           try{await Promise.race([c.data.writeValueWithoutResponse(raster.slice(row+offset,row+Math.min(offset+48,bytesPerRow))),
             new Promise((_,rej)=>{timer=setTimeout(()=>rej(new Error("Bluetooth stopped accepting data at line "+y+" of "+height+".")),10000);})]);}
           finally{clearTimeout(timer);}
-          if(hd)await sleep(cfg.blePrintSpeed==="slow"?14:8); // unacknowledged writes get dropped if sent back to back
+          if(hd)await sleep(cfg.blePrintSpeed==="slow"?8:3); // unacknowledged writes get dropped if sent back to back
           // Gray4 has four 48-byte writes per row. V5X printers can signal
           // buffer pause/resume asynchronously; honor those before sending more.
         }
         // HD sends 4x the data per row. Too short a pause loses data and cuts off the print,
         // so pace it. waitForFlowReady() also holds back when the printer says wait.
-        await sleep(hd?(cfg.blePrintSpeed==="slow"?45:25):(cfg.blePrintSpeed==="slow"?30:12));
+        await sleep(hd?(cfg.blePrintSpeed==="slow"?30:20):(cfg.blePrintSpeed==="slow"?30:12));
       }
       progress("All "+height+" lines sent. Waiting for the printer to finish…");
       await waitForFlowReady();
