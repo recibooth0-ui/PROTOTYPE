@@ -964,6 +964,14 @@ html.dv-short .tabs{gap:10px}
 html.dv-short .edb .side{padding:4px}
 }
 </style>
+<style id="edPortraitFix">
+/* portrait editor: preview on top, panels keep their full height, the page scrolls */
+@media(max-aspect-ratio:1/1){
+html body #ed .edb{flex-direction:column;flex-wrap:nowrap;overflow:auto}
+html body #ed .edb>#cw{order:-1;flex:none;width:100%;height:55vh;height:55dvh;min-height:0}
+html body #ed .edb>.side{flex:none;width:auto;max-height:none;overflow:visible;flex-direction:column;flex-wrap:nowrap}
+}
+</style>
 <script id="yjDeviceJs">
 /* ===== YJ Device adaptation =====
    Reads the REAL visible window (not a device name): viewport size, safe areas, orientation,
