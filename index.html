@@ -1779,7 +1779,7 @@ async function sharePhotos(list){const all=list.map(x=>new File([x.b],x.n.replac
  for(let i=0;i<t;i++){if(await ask('Photos '+(i*N+1)+' to '+Math.min(all.length,(i+1)*N)+' of '+all.length+'. In the share sheet, choose Save Images or Save to Files.','Save photos ('+(i+1)+' of '+t+')',all.slice(i*N,(i+1)*N))!='ok')return false}
  return true}
 api._exp=async(all,evn)=>{try{const E=evn||ev(),ss=(await run('sessions','readonly',s=>s.getAll())).filter(s=>all||s.event==E).sort((a,b)=>(a.event>b.event?1:a.event<b.event?-1:0)||a.t-b.t);if(!ss.length)return toast('No saved sessions yet');
- const dirMode=!!window.showDirectoryPicker,ios=!dirMode&&!!navigator.share,lim=dirMode?LIM():Math.min(LIM(),ios?262144000:1610612736),parts=[],files=async s=>{const bs=await run('blobs','readonly',b=>b.index('sid').getAll(s.id)),d=sn(s.event)+'/'+stamp(s.t)+'_'+String(s.id).slice(-4)+'/';return api.lay(bs).map(({b,p})=>({n:d+p,b:b.blob}))};
+ const dirMode=!!window.showDirectoryPicker,ios=!dirMode&&!!navigator.share,lim=dirMode?LIM():Math.min(LIM(),ios?262144000:1610612736),parts=[],files=async s=>{const bs=await run('blobs','readonly',b=>b.index('sid').getAll(s.id)),d=sn(s.event)+'/',pre=stamp(s.t)+'_'+String(s.id).slice(-4)+'_';return api.lay(bs).map(({b,p})=>({n:d+p.split('/')[0]+'/'+pre+p.split('/').pop(),b:b.blob}))};
  toast('Checking size…');let cur=null;
  for(const s of ss){const sz=(await files(s)).reduce((a,x)=>a+x.b.size,0);if(!cur||cur.ev!=s.event||(cur.n&&cur.sz+sz>lim)){cur={ev:s.event,sz:0,n:0,s:[]};parts.push(cur)}cur.s.push(s);cur.sz+=sz;cur.n++}
  let root=null;if(dirMode){try{root=await showDirectoryPicker({mode:'readwrite',id:'pbexport'})}catch(e){if(e.name=='AbortError')return}}
