@@ -2955,7 +2955,10 @@ function close(){$('#gdet').classList.remove('on');$('#gImg').removeAttribute('s
 return{load,draw,open,close,
  cp(d){cp=cfg.printerMode==='portable'?1:Math.min(20,Math.max(1,cp+d));ctl()},
  async print(){if(!cur.fin)return;const image=await bmp(cur.fin.blob);if(cfg.printerMode==='portable'){cp=1;ctl();if(typeof KD==='undefined'||!KD.galleryPortablePrint)return toast('Portable printer service is not ready.');await KD.galleryPortablePrint(image);return}printC(image,cp)},
- save(){if(cur.fin)dl(cur.fin.blob,fn(cur)+'_strip.jpg')},
+ /* iOS browsers such as Bluefy ignore download links: use the share sheet, else show the picture to press and hold */
+ async save(){if(!cur.fin)return;const blob=cur.fin.blob,f=new File([blob],fn(cur)+'_strip.jpg',{type:blob.type||'image/jpeg'}),
+  show=()=>{const r=new FileReader();r.onload=()=>{$('#bimg').src=r.result;$('#big').style.zIndex=99999;$('#big').classList.add('on')};r.readAsDataURL(blob)};
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e.name!='AbortError')show()}}else show()},
  async raw(){if(!cur.raws.length)return toast('No RAW photos found');const f=[],all=(await PB.blobs(cur.id)).filter(b=>b.kind=='raw');for(const x of PB.lay(all))f.push({n:x.p.replace(/^RAW\//,''),d:new Uint8Array(await x.b.blob.arrayBuffer())});dl(PB._zip(f),fn(cur)+'_RAW.zip')},
  async reopen(){const r=cur,rs=cur.raws;if(!rs.length)return toast('No RAW photos to reopen');toast('Loading photos…');const shots=[];for(const b of rs){const c=gradeCv(await bmp(b.blob));c.__sv=1;shots.push(c)}
   const lay0=cfg.layout;if(r.lk&&r.lk!='tpl'&&LAY[r.lk])cfg.layout=r.lk;S={people:r.people||1,rm:'col',refs:[],shots,filter:r.filter||'none',retake:-1,sid:r.id,t:r.t,ev:r.event,ver:cur.fin?Date.now():0,lay0};close();go('filters')},
