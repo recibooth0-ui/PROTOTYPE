@@ -2185,6 +2185,7 @@ function sbody(){$('#sbody').innerHTML=`
 <div class="sec">Timer and retakes</div>${stp('Countdown timer','timer',1,15,1,'s')}${stp('Pause between photos','gap',0,10,1,'s')}${stp('Retake time limit','retake',10,180,5,'s')}${stp('Back to menu after Done','doneSecs',3,60,1,'s')}${stp('Email popup timeout','mailSecs',10,120,5,'s')}
 <div id="tCam"><div class="sec">Camera connector</div>
 <div class="rw"><span>Camera</span><select onchange="setCam(this.value)"><option value="">Default camera</option>${devs.map((d,i)=>`<option value="${d.deviceId}" ${cfg.cam==d.deviceId?'selected':''}>${d.label||'Camera '+(i+1)}</option>`).join('')}</select></div>
+<div class="rw"><span>AI beautifier <small id="beautyState">${window.beautyState?beautyState():''}</small></span><button class="btn sm ${cfg.beauty?'sel':''}" onclick="beautyToggle()">${cfg.beauty?'On':'Off'}</button></div>
 <div class="rw"><span>Mirror preview</span><button class="btn sm ${cfg.mirror?'sel':''}" onclick="cfg.mirror=!cfg.mirror;save();sbody()">${cfg.mirror?'On':'Off'}</button></div>
 <div class="rw"><span>Interface size</span><select onchange="cfg.uiz=this.value;save();uiScale();window.dispatchEvent(new Event('resize'));sbody()" aria-label="Interface size">${[['auto','Auto (fits screen)'],['100','100%'],['125','125%'],['150','150%'],['175','175%'],['200','200%'],['250','250%']].map(([v,l])=>`<option value="${v}" ${(cfg.uiz||'auto')==v?'selected':''}>${l}</option>`).join('')}</select></div><p class="hint">Making the buttons and text too small on a tablet or second screen? Auto scales them to the screen. You can also pick a size yourself.</p><div class="rw"><span>Display mode</span><select onchange="cfg.devmode=this.value;save();YJDev.refresh(true);YJDev.notify();sbody()" aria-label="Display mode">${[['auto','Auto (detects the screen)'],['tablet','Tablet / touch'],['desktop','Desktop']].map(([v,l])=>`<option value="${v}" ${(cfg.devmode||'auto')==v?'selected':''}>${l}</option>`).join('')}</select></div><p class="hint">Auto reads the real window size, orientation and touch support, so it adapts to phones, tablets, laptops and desktops in portrait and landscape. Photo size, canvas size, export quality and print proportions never change with the screen.</p><div class="rw"><span>Keep screen awake</span><select onchange="cfg.wake=this.value;save();YJDev.setWake(this.value!=='off');sbody()" aria-label="Keep screen awake">${[['on','On'],['off','Off']].map(([v,l])=>`<option value="${v}" ${(cfg.wake||'on')==v?'selected':''}>${l}</option>`).join('')}</select></div><p class="hint">Stops the screen from dimming or locking while the booth is left open. Status: ${YJDev.wakeLabel()}.</p>
 <div class="rw"><span>Camera optimization</span><select onchange="setCamOpt(this.value)" aria-label="Camera optimization">${Object.entries(CAMO).map(([k,o])=>`<option value="${k}" ${(cfg.camOpt||'off')==k?'selected':''}>${o.n}</option>`).join('')}</select></div>
@@ -3934,6 +3935,52 @@ window.yjFly=function(i){try{if(RM)return;const st=$('#yjst2'),sc=window.__yjs||
  f.animate([{...A,opacity:0,offset:0,easing:'linear'},{...A,opacity:1,offset:.1,easing:'linear'},{...A,opacity:1,offset:.25,easing:'cubic-bezier(.5,0,.12,1)'},{...B,opacity:1,offset:1}],{duration:1000,fill:'forwards'}).finished.then(done,done)}catch(e){flyI=-1}};
 yjSync();
 })();
+</script>
+<script id="beautyJs">
+/* AI beautifier: MediaPipe Face Landmarker finds faces on the device, then only the skin is smoothed. RAW photos are never changed. */
+(()=>{const VER='0.10.14',CDN='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+VER,
+MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+let ai=null,loading=false,state='Off',cache=new WeakMap();
+const OVAL=[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109],
+HOLES=[[33,246,161,160,159,158,157,173,133,155,154,153,145,144,163,7],[263,466,388,387,386,385,384,398,362,382,381,380,374,373,390,249],[70,63,105,66,107,55,65,52,53,46],[300,293,334,296,336,285,295,282,283,276],[61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146]];
+const say=t=>{state=t;const e=document.getElementById('beautyState');if(e)e.textContent=t};
+async function load(){if(ai||loading)return;loading=true;say('Loading AI…');
+ try{const m=await import(CDN+'/vision_bundle.mjs'),fs=await m.FilesetResolver.forVisionTasks(CDN+'/wasm');
+  ai=await m.FaceLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MODEL},runningMode:'IMAGE',numFaces:6});
+  cache=new WeakMap();say('AI ready');redraw()}
+ catch(e){console.warn('beautify',e);say('AI not loaded. Check the internet, then turn it off and on.')}loading=false}
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+/* running-sum box blur (Safari has no canvas blur filter) */
+function box(a,w,h,r){const t=new Float32Array(a.length),o=new Float32Array(a.length);
+ const pass=(s,d,n,m,step,line)=>{for(let j=0;j<m;j++){const b=j*line;let sum=0;for(let k=-r;k<=r;k++)sum+=s[b+Math.min(n-1,Math.max(0,k))*step];
+  for(let i=0;i<n;i++){d[b+i*step]=sum/(2*r+1);sum+=s[b+Math.min(n-1,i+r+1)*step]-s[b+Math.max(0,i-r)*step]}}};
+ pass(a,t,w,h,1,w);pass(t,o,h,w,w,1);return o}
+function face(x,src,pts){const P=pts.map(p=>[p.x*src.width,p.y*src.height]),xs=OVAL.map(i=>P[i][0]),ys=OVAL.map(i=>P[i][1]),
+ x0=Math.max(0,Math.floor(Math.min(...xs))),y0=Math.max(0,Math.floor(Math.min(...ys))),bw=Math.min(src.width,Math.ceil(Math.max(...xs)))-x0,bh=Math.min(src.height,Math.ceil(Math.max(...ys)))-y0;
+ if(bw<24||bh<24)return;const k=Math.min(1,360/bw),w=Math.round(bw*k),h=Math.round(bh*k),n=w*h;
+ const sm=mk(w,h),sx=sm.getContext('2d');sx.drawImage(src,x0,y0,bw,bh,0,0,w,h);const px=sx.getImageData(0,0,w,h).data;
+ const m=mk(w,h),mx=m.getContext('2d'),path=ids=>{mx.beginPath();ids.forEach((i,j)=>mx[j?'lineTo':'moveTo']((P[i][0]-x0)*k,(P[i][1]-y0)*k));mx.closePath()};
+ mx.fillStyle='#fff';path(OVAL);mx.fill();mx.globalCompositeOperation='destination-out';mx.lineJoin='round';mx.lineWidth=w*.025;HOLES.forEach(q=>{path(q);mx.fill();mx.stroke()});
+ const md=mx.getImageData(0,0,w,h).data,f=Math.max(2,Math.round(w*.025)),cheek=[50,280].map(i=>{const cx=Math.min(w-1,Math.max(0,Math.round((P[i][0]-x0)*k))),cy=Math.min(h-1,Math.max(0,Math.round((P[i][1]-y0)*k))),o=(cy*w+cx)*4;return[px[o],px[o+1],px[o+2]]}),
+ chroma=(R,G,B)=>{const l=R+G+B+1;return[R/l,G/l,l]},skin=cheek.map(c=>chroma(...c)),
+ /* hair, brows and glasses frames do not match the cheek colour */
+ mask=box(Float32Array.from({length:n},(_,i)=>{const c=chroma(px[i*4],px[i*4+1],px[i*4+2]),like=Math.max(...skin.map(q=>Math.min(1,Math.max(0,(.09-Math.hypot(c[0]-q[0],c[1]-q[1]))/.045))*Math.min(1,Math.max(0,(c[2]/q[2]-.45)/.2))));return md[i*4+3]/255*like}),w,h,f);
+ /* guided filter: flattens blemishes and keeps edges */
+ const r=Math.max(2,Math.round(w*.018)),eps=130,diff=[];
+ for(let c=0;c<3;c++){const I=Float32Array.from({length:n},(_,i)=>px[i*4+c]),mu=box(I,w,h,r),mu2=box(I.map(v=>v*v),w,h,r),A=new Float32Array(n),B=new Float32Array(n);
+  for(let i=0;i<n;i++){const v=Math.max(0,mu2[i]-mu[i]*mu[i]);A[i]=v/(v+eps);B[i]=mu[i]*(1-A[i])}
+  const a=box(A,w,h,r),b=box(B,w,h,r);diff.push(I.map((v,i)=>a[i]*v+b[i]-v))}
+ const full=x.getImageData(x0,y0,bw,bh),d=full.data;
+ for(let y=0;y<bh;y++){const fy=Math.min(h-1.001,y*k),iy=fy|0,ty=fy-iy;for(let X=0;X<bw;X++){const fx=Math.min(w-1.001,X*k),ix=fx|0,tx=fx-ix,i=iy*w+ix,
+  at=a=>(a[i]*(1-tx)+a[i+1]*tx)*(1-ty)+(a[i+w]*(1-tx)+a[i+w+1]*tx)*ty,al=at(mask);if(al<.01)continue;const o=(y*bw+X)*4;
+  for(let c=0;c<3;c++){const v=d[o+c]+at(diff[c])*al*.65;d[o+c]=v+(255-v)*.035*al}}}
+ x.putImageData(full,x0,y0)}
+window.beautify=src=>{if(!cfg.beauty||!ai||!src||!src.width)return src;let out=cache.get(src);if(out)return out;
+ try{const faces=ai.detect(src).faceLandmarks;out=src;if(faces.length){out=mk(src.width,src.height);const x=out.getContext('2d');x.drawImage(src,0,0);faces.forEach(p=>face(x,src,p))}cache.set(src,out)}catch(e){console.warn('beautify',e);return src}return out};
+window.beautyState=()=>state;
+window.beautyToggle=()=>{cfg.beauty=!cfg.beauty;save();if(cfg.beauty){say(ai?'AI ready':'Loading AI…');load()}else say('Off');sbody()};
+const of=filtC;filtC=(p,k)=>of(beautify(p),k);
+if(cfg.beauty)load()})();
 </script>
 <script id="kfJs">
 /* Receipt print animation on "Pick a filter": plays when the screen opens; tap the preview to print again. */
