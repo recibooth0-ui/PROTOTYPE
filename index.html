@@ -1725,7 +1725,7 @@ const api={hyd:0,sig:null,_zip:zip,q:Promise.resolve(),
   saveShot(S,i){return api.q=api.q.then(()=>api._shot(S,i)).catch(fail)},
   async _shot(S,i){const p=S.shots&&S.shots[i];if(!p||p.__sv)return;api.persist();const sid=S.sid||(S.sid=uid()),t=S.t||(S.t=Date.now()),blob=await tb(p.raw||p,'image/jpeg',.95),base=sid+':raw:'+i,
    ex=await run('blobs','readonly',b=>b.get(base)),now=Date.now(),id=ex?base+':r'+now:base,x={id,sid,kind:'raw',i,t:now,blob},
-   rec={id:sid,event:S.ev||ev(),t,layout:(LAY[cfg.layout]||{}).n||cfg.layout,lk:cfg.layout,people:S.people,shots:i+1,status:'raw'};
+   rec={id:sid,event:S.ev||ev(),t,layout:(LAY[cfg.layout]||{}).n||cfg.layout,lk:cfg.layout,tid:cfg.layout=='tpl'&&typeof TS!='undefined'&&TS.tplId?TS.tplId():'',people:S.people,shots:i+1,status:'raw'};
    await run(['sessions','blobs'],'readwrite',(s,b)=>{b.put(x);const g=s.get(sid);g.onsuccess=()=>{const r=g.result;if(r)r.shots=Math.max(r.shots||0,i+1);s.put(r||rec)}});
    p.__sv=1;S.ev=S.ev||rec.event;const d=api.dir({event:S.ev,t,id:sid}),L=[{p:d+'/RAW/photo-'+(i+1)+'.jpg',b:blob,id}];
    if(ex)L.push({p:d+'/RAW/retakes/photo-'+(i+1)+'_'+stamp(ex.t)+'.jpg',b:ex.blob,id:ex.id+'#r'});
@@ -2763,7 +2763,11 @@ api.save=async type=>{const src=$('#prev'),c=document.createElement('canvas');c.
 /* kiosk integration: template choice, slot loading, photo assignment, final render */
 const os=startFlow;
 api.classic=()=>{if(cfg.layout=='tpl')cfg.layout=prevL;save();os()};
-api.use=async id=>{let t=TL.find(x=>x.id==id);if(!t)try{t=(await dbAll()).find(x=>x.id==id)}catch(e){}if(!t)return toast('Design not found');normOrd(t);const n=nSl(t);if(!n)return toast('This design has no photo slots');await ensure(t);cur=t;if(cfg.layout!='tpl')prevL=cfg.layout;LAY.tpl={n:t.name,dpi:t.dpi,shots:n,c:1,sw:1,sh:1,pad:0,gap:0,foot:0,dbl:t.layers.some(l=>l.type=='slot'&&l.rep)?1:0};cfg.layout='tpl';bwSync();go('people')};
+const useT=async t=>{normOrd(t);const n=nSl(t);await ensure(t);cur=t;if(cfg.layout!='tpl')prevL=cfg.layout;LAY.tpl={n:t.name,dpi:t.dpi,shots:n,c:1,sw:1,sh:1,pad:0,gap:0,foot:0,dbl:t.layers.some(l=>l.type=='slot'&&l.rep)?1:0};cfg.layout='tpl';bwSync()};
+api.use=async id=>{let t=TL.find(x=>x.id==id);if(!t)try{t=(await dbAll()).find(x=>x.id==id)}catch(e){}if(!t)return toast('Design not found');if(!nSl(t))return toast('This design has no photo slots');await useT(t);go('people')};
+api.tplId=()=>cur?cur.id:'';
+/* reopen: bring back the session's own design (by id; older sessions only stored its name) */
+api.restore=async(id,name)=>{await SEED;let a=[];try{a=await dbAll()}catch(e){}const t=a.find(x=>x.id==id)||a.filter(x=>x.name==name&&nSl(x)>0).sort((p,q)=>q.t-p.t)[0];if(!t||!nSl(t))return false;await useT(t);return true};
 /* the six default strips always come out black and white (design + photos) */
 const isBW=t=>!!t&&/^builtin-(receipt|film|postcard|wedding|track|tracklist)$/.test(t.id);
 const toBW=(cv,t)=>{if(!isBW(t)||!cv.width||!cv.height)return;const x=cv.getContext('2d'),d=x.getImageData(0,0,cv.width,cv.height),p=d.data,W=cv.width,k=W/t.W,R=t.layers.filter(l=>l.type=='slot'&&l.vis).map(l=>[l.x*k,l.y*k,(l.x+l.w)*k,(l.y+l.h)*k]);
@@ -2961,7 +2965,7 @@ return{load,draw,open,close,
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e.name!='AbortError')show()}}else show()},
  async raw(){if(!cur.raws.length)return toast('No RAW photos found');const f=[],all=(await PB.blobs(cur.id)).filter(b=>b.kind=='raw');for(const x of PB.lay(all))f.push({n:x.p.replace(/^RAW\//,''),d:new Uint8Array(await x.b.blob.arrayBuffer())});dl(PB._zip(f),fn(cur)+'_RAW.zip')},
  async reopen(){const r=cur,rs=cur.raws;if(!rs.length)return toast('No RAW photos to reopen');toast('Loading photos…');const shots=[];for(const b of rs){const c=gradeCv(await bmp(b.blob));c.__sv=1;shots.push(c)}
-  const lay0=cfg.layout;if(r.lk&&r.lk!='tpl'&&LAY[r.lk])cfg.layout=r.lk;S={people:r.people||1,rm:'col',refs:[],shots,filter:r.filter||'none',retake:-1,sid:r.id,t:r.t,ev:r.event,ver:cur.fin?Date.now():0,lay0};close();go('filters')},
+  const lay0=cfg.layout;if(r.lk=='tpl'){if(!await TS.restore(r.tid,r.layout))return toast('The design "'+r.layout+'" was removed, so this session cannot be edited')}else if(r.lk&&LAY[r.lk])cfg.layout=r.lk;S={people:r.people||1,rm:'col',refs:[],shots,filter:r.filter||'none',retake:-1,sid:r.id,t:r.t,ev:r.event,ver:cur.fin?Date.now():0,lay0};close();go('filters')},
  async clearAll(){const e=$('#gEv').value,v=L.filter(r=>e=='*'||r.event==e);if(!v.length)return toast('Nothing to clear');
   if(!await ask('Are you sure? This will permanently delete '+(e=='*'?'ALL '+v.length+' session'+(v.length==1?'':'s')+' from every event':v.length+' session'+(v.length==1?'':'s')+' from "'+e+'"')+' and all their photos. This cannot be undone.'))return;
   let n=0;toast('Clearing…');for(const r of v){try{await PB.del(r.id);n++}catch(x){}}
