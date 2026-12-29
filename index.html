@@ -5010,6 +5010,16 @@ applyRes();
 if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(r=>r.active.postMessage({cache:location.href.split("#")[0]})).catch(()=>{});
 navigator.serviceWorker.addEventListener("message",e=>{if(e.data==="offline-ready"&&window.toast)toast("Ready to use offline")})}
 </script>
+<script>
+/* Exit button at the very bottom of Settings > System */
+function pbExit(){
+  const d=document,el=d.fullscreenElement||d.webkitFullscreenElement,out=d.exitFullscreen||d.webkitExitFullscreen;
+  if(el&&out){out.call(d);return}
+  toast('Kung naka-Guided Access: i-triple-click ang top o Home button, ilagay ang passcode, tapos End.');
+}
+{const _s=sbody;sbody=function(){_s();const p=document.querySelector('#sbody .spane[data-t="System"]');
+  if(p&&!p.querySelector('#pbExitRow'))p.insertAdjacentHTML('beforeend','<div class="chips" id="pbExitRow"><button class="btn sm" onclick="pbExit()">Exit</button></div>')}}
+</script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="link.js"></script>
 </body></html>
