@@ -3825,9 +3825,9 @@ async function printJob(){
  const portable=cfg.printerMode==='portable',P=portable?null:pbSheet(src,pbDpi(pv.width,pv.height));if(P)src=P.cv; /* roll paper: send the whole strip, any length */
  if(portable){
   if(!window.pbBlePrinter||!window.pbBlePrinter.printImage)throw new Error('Portable printer driver is not loaded. Restart the updated ReciBooth app.');
-  if(!window.pbBlePrinterConnection||!window.pbBlePrinterConnection.server.connected)throw new Error((window.pbGenericBle&&window.pbGenericBle.blockedReason())||'MXW01 is not connected. Open Settings > Print and use Connect / Switch device.');
-  show(SPIN+'<h2>Sending to '+E(cfg.blePrinterName||'MXW01')+'…</h2><p>Keep the printer powered on.</p><p id="pbProg"></p>');
-  try{await window.pbBlePrinter.printImage(src,cfg.blePrintQuality||'graphics',cfg.blePaperType||'continuous',cfg.blePrintDensity||'normal')}catch(e){throw e}
+  if(!(window.pbGenericBle&&window.pbGenericBle.ready())&&(!window.pbBlePrinterConnection||!window.pbBlePrinterConnection.server.connected))throw new Error((window.pbGenericBle&&window.pbGenericBle.blockedReason())||'MXW01 is not connected. Open Settings > Print and use Connect / Switch device.');
+  show(SPIN+'<h2>Sending to '+E(window.pbGenericBle.ready()?'ESC/POS printer':cfg.blePrinterName||'MXW01')+'…</h2><p>Keep the printer powered on.</p><p id="pbProg"></p>');
+  try{await (window.pbGenericBle.ready()?window.pbGenericBle:window.pbBlePrinter).printImage(src,cfg.blePrintQuality||'graphics',cfg.blePaperType||'continuous',cfg.blePrintDensity||'normal')}catch(e){throw e}
   return}
  if(window.pbPrint&&window.pbPrint.print){let r;show(SPIN+'<h2>Checking printer…</h2>');try{const st=await window.pbPrint.status(cfg.printerName||'');if(!st.ok)throw new Error('Printer not ready: '+st.text);if(pbThermal()){src=pv;P.key='roll';P.pw=(pbThermal()==58?48:72)/25.4;P.ph=P.pw*pv.height/pv.width}}catch(e){throw new Error(String(e.message||e).replace(/^Error: /,'')||'Cannot read the printer status.')}
   show(SPIN+'<h2>Printing your photos…</h2><p>Please wait</p>');try{r=await window.pbPrint.print({printer:cfg.printerName||'',data:src.toDataURL('image/png'),w:src.width,h:src.height,copies:1,paper:P.key,paperWidthIn:P.pw,paperHeightIn:P.ph,bleed:true,thermalMm:pbThermal(),thermalDarkness:cfg.thermalDensity||'normal'})}catch(e){throw new Error('Cannot reach the printer service.')}
@@ -3852,9 +3852,9 @@ async function galleryPortablePrint(image){
  if(busy){toast('A print job is already running.');return false}busy=1;
  try{
   if(!window.pbBlePrinter||!window.pbBlePrinter.printImage)throw new Error('Portable printer driver is not loaded. Restart the updated ReciBooth app.');
-  if(!window.pbBlePrinterConnection||!window.pbBlePrinterConnection.server.connected)throw new Error((window.pbGenericBle&&window.pbGenericBle.blockedReason())||'MXW01 is not connected. Open Settings > Print and use Connect / Switch device.');
-  show(SPIN+'<h2>Sending to '+E(cfg.blePrinterName||'MXW01')+'…</h2><p>One copy · keep the printer powered on.</p><p id="pbProg"></p>');
-  await window.pbBlePrinter.printImage(image,cfg.blePrintQuality||'graphics',cfg.blePaperType||'continuous',cfg.blePrintDensity||'normal');
+  if(!(window.pbGenericBle&&window.pbGenericBle.ready())&&(!window.pbBlePrinterConnection||!window.pbBlePrinterConnection.server.connected))throw new Error((window.pbGenericBle&&window.pbGenericBle.blockedReason())||'MXW01 is not connected. Open Settings > Print and use Connect / Switch device.');
+  show(SPIN+'<h2>Sending to '+E(window.pbGenericBle.ready()?'ESC/POS printer':cfg.blePrinterName||'MXW01')+'…</h2><p>One copy · keep the printer powered on.</p><p id="pbProg"></p>');
+  await (window.pbGenericBle.ready()?window.pbGenericBle:window.pbBlePrinter).printImage(image,cfg.blePrintQuality||'graphics',cfg.blePaperType||'continuous',cfg.blePrintDensity||'normal');
   show('<div class="kdi">&#10003;</div><h2>Sent to the portable printer</h2>');await SP(1200);return true
  }catch(e){const msg=E(e.message||e);if(e.uncertain)await ask('<div class="kdi">!</div><h2>Print result uncertain</h2><p>'+msg+'</p><p>Check the printer output before starting another copy.</p>',['Close']);else await ask('<div class="kdi">!</div><h2>Printer problem</h2><p>'+msg+'</p><p>Your saved photo is still in the Event gallery.</p>',['Close']);return false}
  finally{busy=0;hide()}
@@ -4310,7 +4310,7 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
   async function listen(seconds, onFrame) {
     const s = session;
     if (!s || !s.device.gatt.connected) throw new Error("Connect a device first.");
-    if (s.protocol) throw new Error("Listening is for unidentified printers. The MXW01 driver already handles notifications.");
+    if (s.protocol) throw new Error("Listening is for unidentified printers. This printer already has a print driver.");
     if (s.listening) throw new Error("Already listening.");
     s.listening = true; s.frames = [];
     const active = [], failed = [], start = Date.now();
@@ -4393,11 +4393,143 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
     if (s.requested.length <= 40) out.push(...s.requested.map((u) => "  " + u));
     return out.join("\n");
   }
-  async function printImage() {
-    throw new Error(blockedReason() || "No verified generic printer protocol. No print data was sent.");
+  /* ===== ESC/POS over BLE. Runs only after the operator confirms this device speaks ESC/POS. ===== */
+  const ESCPOS = "ESC/POS";
+  const WRITERS = [
+    [full("18f0"), full("2af1")],
+    ["49535343-fe7d-4ae5-8fa9-9fafd205e455", "49535343-8841-43f4-a8d4-ecbe34729bb3"],
+    ["e7810a71-73ae-499d-8c15-faa9aef0c3f2", "bef8d6c9-9c21-4c9e-b632-bd58c1009f9f"]
+  ];
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  let printing = false;
+
+  async function findWriter(server) {
+    for (const [service, id] of WRITERS) {
+      try {
+        const c = await (await server.getPrimaryService(service)).getCharacteristic(id);
+        if (c.properties.write || c.properties.writeWithoutResponse) return c;
+      } catch (e) { if (!server.connected) throw e; }
+    }
+    return null;
+  }
+  const canChoose = () => !!(session && session.writer && session.device.gatt.connected);
+  const ready = () => canChoose() && session.protocol === ESCPOS;
+  /* Called once after connecting a non-MXW01 device. Only reads the GATT table. */
+  async function prepareEscpos(confirmed) {
+    const s = session;
+    if (!s) return;
+    s.writer = await findWriter(s.device.gatt);
+    setEscpos(confirmed);
+  }
+  function setEscpos(on) {
+    if (session && session.writer) session.protocol = on ? ESCPOS : null;
   }
 
-  window.pbGenericBle = { normalizeUuid, serviceList, discover, begin, clear, inspect, listen, report, blockedReason, printImage };
+  /* Large chunks go without response so data keeps flowing. Every 8th waits for a reply, so the link cannot run far ahead. */
+  async function write(part, confirm) {
+    if (!ready()) throw new Error("The printer disconnected.");
+    const c = session.writer;
+    const withReply = c.properties.write && (confirm || !c.properties.writeWithoutResponse);
+    let timer;
+    const sent = withReply
+      ? (c.writeValueWithResponse ? c.writeValueWithResponse(part) : c.writeValue(part))
+      : c.writeValueWithoutResponse(part);
+    try {
+      await Promise.race([sent, new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Bluetooth stopped accepting data.")), 10000);
+      })]);
+    } finally { clearTimeout(timer); }
+  }
+  async function send(data, chunk, onSent) {
+    const slow = cfg.blePrintSpeed === "slow";
+    for (let i = 0, n = 0; i < data.length; n++) {
+      const part = data.slice(i, i + chunk);
+      try { await write(part, chunk === 20 || slow || n % 8 === 7 || i + part.length >= data.length); }
+      catch (e) {
+        /* Only the very first write may be retried smaller: nothing has reached the printer yet. */
+        if (i === 0 && chunk > 20 && ready()) { chunk = chunk > 100 ? 100 : 20; n--; continue; }
+        throw e;
+      }
+      i += part.length;
+      if (!session.writer.properties.write) await sleep(20);
+      if (onSent) onSent(i, data.length);
+    }
+  }
+  async function job(work) {
+    if (!ready()) throw new Error(blockedReason() || "No ESC/POS printer is connected.");
+    if (printing) throw new Error("A portable print is already running.");
+    printing = true;
+    try { await work(); } finally { printing = false; }
+  }
+  const chunkSize = () => [20, 100, 180].includes(+cfg.bleChunk) ? +cfg.bleChunk : 180;
+
+  function testPrint() {
+    return job(() => send(Uint8Array.from([0x1b, 0x40, ...new TextEncoder().encode("ReciBooth ESC/POS test\n"), 0x1b, 0x64, 4]), 20));
+  }
+
+  /* 1-bit Floyd-Steinberg raster, MSB first, with an 8-dot margin on each side. */
+  function raster(image, dots, darkness, sx, sy) {
+    const width = (dots - 16) / sx, margin = 8 / sx;
+    const height = Math.max(1, Math.round((dots - 16) * image.height / image.width / sy));
+    const canvas = document.createElement("canvas");
+    canvas.width = width; canvas.height = height;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(image, 0, 0, width, height);
+    const px = ctx.getImageData(0, 0, width, height).data, gray = new Float32Array(width * height);
+    const gamma = darkness === "light" ? 0.35 : darkness === "dark" ? 0.65 : 0.45;
+    for (let p = 0; p < gray.length; p++) {
+      const v = px[p * 4] * 0.299 + px[p * 4 + 1] * 0.587 + px[p * 4 + 2] * 0.114;
+      gray[p] = 255 * Math.pow(Math.min(255, v) / 255, gamma);
+    }
+    const rowBytes = dots / sx / 8, bits = new Uint8Array(rowBytes * height);
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const p = y * width + x, ink = gray[p] < 128, e = gray[p] - (ink ? 0 : 255);
+      if (ink) bits[y * rowBytes + ((x + margin) >> 3)] |= 0x80 >> ((x + margin) & 7);
+      if (x + 1 < width) gray[p + 1] += e * 7 / 16;
+      if (y + 1 < height) {
+        if (x) gray[p + width - 1] += e * 3 / 16;
+        gray[p + width] += e * 5 / 16;
+        if (x + 1 < width) gray[p + width + 1] += e / 16;
+      }
+    }
+    return { bits, height, rowBytes };
+  }
+
+  function printImage(image, quality, paperType, darkness) {
+    return job(async () => {
+      /* GS v 0 mode 1 doubles the width, mode 3 doubles width and height: half or a quarter of the data. */
+      const mode = cfg.bleDetail === "quarter" ? 3 : cfg.bleDetail === "half" ? 1 : 0;
+      const { bits, height, rowBytes } = raster(image, +cfg.bleDots === 576 ? 576 : 384, darkness, mode ? 2 : 1, mode === 3 ? 2 : 1);
+      /* One continuous stream with no pauses between bands. */
+      const parts = [0x1b, 0x40];
+      for (let y = 0; y < height; y += 128) {
+        const rows = Math.min(128, height - y);
+        parts.push(0x1d, 0x76, 0x30, mode, rowBytes, 0, rows, 0);
+        for (let i = y * rowBytes; i < (y + rows) * rowBytes; i++) parts.push(bits[i]);
+      }
+      /* GS V 66 0 = feed to the cutter and cut, as the Windows ESC/POS path does. */
+      parts.push(...(cfg.bleCut === false ? [0x1b, 0x64, 4] : [0x1d, 0x56, 66, 0]));
+      let started = false, shown = -1;
+      const t0 = Date.now();
+      try {
+        await send(Uint8Array.from(parts), chunkSize(), (done, total) => {
+          started = true;
+          const percent = Math.floor(done * 100 / total), el = document.getElementById("pbProg");
+          if (el && percent !== shown) el.textContent = "Sending " + (shown = percent) + "%";
+        });
+        toast("Sent " + Math.round(parts.length / 1024) + " KB in " + Math.round((Date.now() - t0) / 1000) + " s");
+      } catch (e) {
+        if (started) {
+          e = new Error((e.message || e) + " Turn the printer off and on before printing again.");
+          e.uncertain = true;
+        }
+        throw e;
+      }
+    });
+  }
+
+  window.pbGenericBle = { normalizeUuid, serviceList, discover, begin, clear, inspect, listen, report, blockedReason, printImage, prepareEscpos, setEscpos, canChoose, ready, testPrint };
 })();
 </script>
 <script id="blePrinterUiJs">
@@ -4469,6 +4601,44 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
     });
   }
 
+  function refreshEscpos() {
+    const box = document.getElementById("bleEscpos");
+    if (!box) return;
+    const generic = window.pbGenericBle, on = generic.ready();
+    box.hidden = !generic.canChoose();
+    document.getElementById("bleLang").value = on ? "escpos" : "unknown";
+    document.getElementById("bleTest").disabled = !on;
+    if (on) status("Connected: " + (currentDevice.name || "BLE printer") + " (ESC/POS)");
+    else if (currentDevice && currentServer && currentServer.connected && !window.pbBlePrinterConnection) {
+      status("Connected: " + (currentDevice.name || "unnamed device") + ". Protocol not identified, printing is blocked." +
+        (generic.canChoose() ? " If its self-test page says ESC/POS, set Printer commands below." : ""));
+    }
+  }
+  function setupEscpos() {
+    const $id = (id) => document.getElementById(id);
+    $id("bleLang").onchange = () => {
+      const on = $id("bleLang").value === "escpos";
+      window.pbGenericBle.setEscpos(on);
+      cfg.bleEscposIds = Object.assign({}, cfg.bleEscposIds, { [currentDevice.id]: on });
+      save();
+      refreshEscpos();
+    };
+    $id("bleDots").value = +cfg.bleDots === 576 ? "576" : "384";
+    $id("bleDots").onchange = () => { cfg.bleDots = +$id("bleDots").value; save(); };
+    $id("bleChunk").value = [20, 100].includes(+cfg.bleChunk) ? String(cfg.bleChunk) : "180";
+    $id("bleDetail").value = ["half", "quarter"].includes(cfg.bleDetail) ? cfg.bleDetail : "full";
+    $id("bleDetail").onchange = () => { cfg.bleDetail = $id("bleDetail").value; save(); };
+    $id("bleCut").checked = cfg.bleCut !== false;
+    $id("bleCut").onchange = () => { cfg.bleCut = $id("bleCut").checked; save(); };
+    $id("bleChunk").onchange = () => { cfg.bleChunk = +$id("bleChunk").value; save(); };
+    $id("bleTest").onclick = async () => {
+      $id("bleTest").disabled = true;
+      try { await window.pbGenericBle.testPrint(); toast("Test line sent. Check the paper."); }
+      catch (error) { toast("Test failed: " + (error.message || error)); }
+      $id("bleTest").disabled = !window.pbGenericBle.ready();
+    };
+    refreshEscpos();
+  }
   function showReport(text) {
     const el = document.getElementById("bleDiagReport");
     if (el) el.value = text;
@@ -4562,6 +4732,7 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
         window.pbBlePrinterConnection = null;
         window.pbGenericBle.clear();
         status("Disconnected from " + (device.name || "printer"));
+        refreshEscpos();
         refreshDisconnectButton();
         showReport(window.pbGenericBle.report());
       }, { once: true });
@@ -4589,9 +4760,10 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
         status("Connected: " + cfg.blePrinterName);
       } else {
         window.pbGenericBle.begin(device, null, list.services);
-        status("Connected for diagnostics only: " + (device.name || "unnamed device") + ". Protocol not identified, printing is blocked.");
+        await window.pbGenericBle.prepareEscpos((cfg.bleEscposIds || {})[device.id] !== false);
       }
       refreshDisconnectButton();
+      refreshEscpos();
       if (list.invalid.length) toast("Ignored invalid UUID: " + list.invalid.join(", "));
       if (!mxw || cfg.bleDiagnostics) await readServices();
     } catch (error) {
@@ -4633,7 +4805,14 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
           '<div class="rw"><span>Paper type</span><select id="blePaperType">' +
           '<option value="continuous">Gapless continuous paper</option><option value="label">Label paper with gaps</option>' +
           '</select></div>' +
-          '<p class="hint">Printing works with MXW01. Other BLE printers can connect for diagnostics only.</p>' +
+          '<p class="hint">Prints with MXW01, or with a BLE receipt printer using ESC/POS.</p>' +
+          '<div id="bleEscpos" hidden>' +
+          '<div class="rw"><span>Printer commands</span><select id="bleLang"><option value="unknown">Not identified</option><option value="escpos">ESC/POS</option></select></div>' +
+          '<div class="rw"><span>Paper width</span><select id="bleDots"><option value="384">58 mm (384 dots)</option><option value="576">80 mm (576 dots)</option></select></div>' +
+          '<div class="rw"><span>Transfer size</span><select id="bleChunk"><option value="180">180 bytes (fast)</option><option value="100">100 bytes</option><option value="20">20 bytes (safest, very slow)</option></select></div>' +
+          '<div class="rw"><span>Print detail</span><select id="bleDetail"><option value="full">Full (slowest)</option><option value="half">Faster (half the data)</option><option value="quarter">Fastest (quarter of the data)</option></select></div>' +
+          '<div class="rw"><span>Auto cut</span><input type="checkbox" id="bleCut" aria-label="Auto cut"></div>' +
+          '<div class="rw"><button class="btn sm" id="bleTest">Print test line</button></div></div>' +
           '<div class="rw"><span>Diagnostic mode</span><input type="checkbox" id="bleDiagOn" aria-label="Diagnostic mode"></div>' +
           '<div id="bleDiag" hidden>' +
           '<div class="rw"><span>Extra service UUIDs</span><input id="bleExtra" type="text" placeholder="e.g. ff10, ab12" autocapitalize="off" autocorrect="off" spellcheck="false"></div>' +
@@ -4695,6 +4874,7 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
         document.getElementById("blePrinterDisconnect").onclick = disconnectPrinter;
         refreshDisconnectButton();
         setupDiagnostics();
+        setupEscpos();
         if (typeof fillPrinters === "function") fillPrinters();
       } catch (error) {
         console.warn("BLE printer panel", error);
