@@ -100,7 +100,7 @@
     const reply = (x) => c.send({ type: 'result', id: m.id, ...x });
     try {
       const blob = new Blob([m.buf], { type: 'image/png' });
-      await store('cam-' + m.id, blob, (m.event || 'General') + ' - Hosting');
+      await store('cam-' + (m.sid || m.id), blob, (m.event || 'General') + ' - Hosting');
       last = blob;
       if (!printed.has(m.id)) { await print(blob, (p) => c.send({ type: 'progress', id: m.id, p })); printed.add(m.id); }
       reply({ ok: true });
@@ -179,22 +179,56 @@
   }
 
   /* iPad: send the finished strip and wait for the laptop's answer. */
-  async function send(canvas, sid) {
+  async function send(canvas, sid, { job, event, onProgress } = {}) {
     if (!conn || !conn.open) throw new Error('Hindi connected ang HOST.');
     const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
-    const id = String(sid), buf = await blob.arrayBuffer();
-    const event = (cfg.event || '').trim() || 'General';
+    /* id = one print job; sid = the session, so a reprint does not make a second gallery entry on the HOST. */
+    const id = String(job || sid), buf = await blob.arrayBuffer();
+    event = (event || cfg.event || '').trim() || 'General';
     const res = await new Promise((resolve, reject) => {
       let timer;
       const arm = () => { clearTimeout(timer); timer = setTimeout(() => { waiting.delete(id); reject(Object.assign(new Error('Walang sagot ang HOST. Tingnan ang printer.'), { uncertain: true })); }, 90000); };
       arm();
       waiting.set(id, (m) => {
-        if (m.type === 'progress') { arm(); const el = document.getElementById('pbProg'); if (el) el.textContent = 'Printing ' + m.p + '%'; return; }
+        if (m.type === 'progress') { arm(); onProgress?.(m.p); const el = document.getElementById('pbProg'); if (el) el.textContent = 'Printing ' + m.p + '%'; return; }
         clearTimeout(timer); waiting.delete(id); resolve(m); });
-      conn.send({ type: 'strip', id, buf, event });
+      conn.send({ type: 'strip', id, sid: String(sid), buf, event });
     });
     if (!res.ok) throw Object.assign(new Error('HOST: ' + res.error), { uncertain: res.uncertain });
   }
+
+  /* iPad Event gallery: on CAM, Print goes to the HOST instead of a printer on the iPad. */
+  let openId = null, sending = false;
+  async function galleryPrint() {
+    if (sending) return toast('Nagpapadala pa. Sandali lang.');
+    const btn = document.getElementById('gPrint'), label = btn.textContent;
+    const copies = parseInt(document.getElementById('gCp').textContent, 10) || 1;
+    const id = openId;
+    sending = true; btn.disabled = true;
+    try {
+      const session = (await PB.list()).find((r) => r.id == id);
+      const final = (await PB.blobs(id)).filter((b) => b.kind === 'final').sort((a, b) => b.t - a.t)[0];
+      if (!final) throw new Error('Walang final strip ang session na ito.');
+      const img = await createImageBitmap(final.blob);
+      /* A narrow strip is printed two side by side, same as the normal gallery print. */
+      const up = img.width < 700 && img.height > img.width * 2 ? 2 : 1;
+      const cv = document.createElement('canvas'); cv.width = img.width * up; cv.height = img.height;
+      for (let i = 0; i < up; i++) cv.getContext('2d').drawImage(img, i * img.width, 0);
+      for (let n = 1; n <= copies; n++) {
+        const head = copies > 1 ? `Copy ${n}/${copies} ` : '';
+        btn.textContent = head + 'Sending…';
+        await send(cv, id, { job: `${id}-${Date.now()}-${n}`, event: session?.event, onProgress: (p) => (btn.textContent = `${head}${p}%`) });
+      }
+      toast('Na-print na sa HOST ✓');
+    } catch (e) {
+      toast(e.uncertain ? 'Tingnan muna ang printer bago ulitin. ' + e.message : e.message);
+    } finally {
+      sending = false; btn.disabled = false; btn.textContent = label;
+    }
+  }
+  const openSession = GAL.open, localPrint = GAL.print;
+  GAL.open = function (id) { openId = id; return openSession.apply(this, arguments); };
+  GAL.print = function () { return window.pbLink.isCam() ? galleryPrint() : localPrint.apply(this, arguments); };
 
   window.pbLink = { isCam: () => H().on && H().role === 'cam', send };
   const before = sbody;
