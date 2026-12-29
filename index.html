@@ -4514,23 +4514,7 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
       const { bits, height, rowBytes } = raster(image, +cfg.bleDots === 576 ? 576 : 384, darkness, mode ? 2 : 1, mode === 3 ? 2 : 1);
       /* One continuous stream with no pauses between bands. */
       const parts = [0x1b, 0x40];
-      if (true) { /* buffer mode forced; to stream again, use: cfg.bleStore === "store" */
-        /* Store each block (GS ( L fn 112), then print it (fn 50). Blocks end on a white row where possible, so a wait does not show. */
-        const blank = (y) => bits.subarray(y * rowBytes, (y + 1) * rowBytes).every((b) => !b);
-        for (let y = 0; y < height;) {
-          let end = Math.min(height, y + 600);
-          if (end < height) {
-            let cut = end;
-            while (cut > y + 1 && !blank(cut - 1)) cut--;
-            if (cut > y + 1) end = cut;
-          }
-          const rows = end - y, w = rowBytes * 8, p = 10 + rows * rowBytes;
-          parts.push(0x1d, 0x28, 0x4c, p & 255, p >> 8, 48, 112, 48, mode ? 2 : 1, mode === 3 ? 2 : 1, 49, w & 255, w >> 8, rows & 255, rows >> 8);
-          for (let k = y * rowBytes; k < end * rowBytes; k++) parts.push(bits[k]);
-          parts.push(0x1d, 0x28, 0x4c, 2, 0, 48, 50);
-          y = end;
-        }
-      } else for (let y = 0; y < height; y += 2303) {
+      for (let y = 0; y < height; y += 2303) {
         const rows = Math.min(2303, height - y);
         parts.push(0x1d, 0x76, 0x30, mode, rowBytes, 0, rows & 255, rows >> 8);
         for (let i = y * rowBytes; i < (y + rows) * rowBytes; i++) parts.push(bits[i]);
@@ -4654,8 +4638,6 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
     $id("bleDots").value = +cfg.bleDots === 576 ? "576" : "384";
     $id("bleDots").onchange = () => { cfg.bleDots = +$id("bleDots").value; save(); };
     $id("bleChunk").value = [20, 100].includes(+cfg.bleChunk) ? String(cfg.bleChunk) : "180";
-    $id("bleStore").value = "store";
-    $id("bleStore").onchange = () => { cfg.bleStore = $id("bleStore").value; save(); };
     $id("bleDetail").value = ["half", "quarter"].includes(cfg.bleDetail) ? cfg.bleDetail : "full";
     $id("bleDetail").onchange = () => { cfg.bleDetail = $id("bleDetail").value; save(); };
     $id("bleCut").checked = cfg.bleCut !== false;
@@ -4846,7 +4828,6 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
           '<div class="rw"><span>Printer commands</span><select id="bleLang"><option value="unknown">Not identified</option><option value="escpos">ESC/POS</option></select></div>' +
           '<div class="rw"><span>Paper width</span><select id="bleDots"><option value="384">58 mm (384 dots)</option><option value="576">80 mm (576 dots)</option></select></div>' +
           '<div class="rw"><span>Transfer size</span><select id="bleChunk"><option value="180">180 bytes (fast)</option><option value="100">100 bytes</option><option value="20">20 bytes (safest, very slow)</option></select></div>' +
-          '<div class="rw"><span>Send mode</span><select id="bleStore"><option value="store">Store, then print (forced)</option></select></div>' +
           '<div class="rw"><span>Print detail</span><select id="bleDetail"><option value="full">Full (slowest)</option><option value="half">Faster (half the data)</option><option value="quarter">Fastest (quarter of the data)</option></select></div>' +
           '<div class="rw"><span>Auto cut</span><input type="checkbox" id="bleCut" aria-label="Auto cut"></div>' +
           '<div class="rw"><button class="btn sm" id="bleTest">Print test line</button><button class="btn sm" id="bleBufTest">Buffered print test</button></div></div>' +
