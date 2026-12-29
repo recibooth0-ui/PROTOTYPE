@@ -4223,13 +4223,26 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
     if (/^[0-9a-f]{8}$/.test(v)) return v + "-0000-1000-8000-00805f9b34fb";
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v) ? v : null;
   }
-  function serviceList(extra) {
+  function sweep() {
+    const out = [];
+    [[0x1800, 0x18ff], [0xae00, 0xafff], [0xff00, 0xffff]].forEach(([a, b]) => {
+      for (let n = a; n <= b; n++) out.push(full(n.toString(16).padStart(4, "0")));
+    });
+    return out;
+  }
+  function hex(view) {
+    const b = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+    const h = Array.from(b.slice(0, 64), (x) => x.toString(16).padStart(2, "0")).join(" ");
+    const t = Array.from(b.slice(0, 64), (x) => x >= 32 && x < 127 ? String.fromCharCode(x) : ".").join("");
+    return b.length + " bytes: " + h + (b.length > 64 ? " …" : "") + "  |" + t + "|";
+  }
+  function serviceList(extra, deep) {
     const added = [], invalid = [];
     String(extra || "").split(/[\s,;]+/).filter(Boolean).forEach((t) => {
       const u = normalizeUuid(t);
       if (u) added.push(u); else invalid.push(t);
     });
-    return { services: [...new Set([...CANDIDATES, ...added])], invalid };
+    return { services: [...new Set([...CANDIDATES, ...added, ...(deep ? sweep() : [])])], invalid };
   }
 
   async function discover(server) {
@@ -4253,6 +4266,20 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
           writable: props.includes("write") || props.includes("writeWithoutResponse"),
           notifying: props.includes("notify") || props.includes("indicate")
         });
+        const item = entry.characteristics[entry.characteristics.length - 1];
+        /* Reads only. The serial number is skipped because the report gets shared. */
+        if (props.includes("read") && c.uuid !== full("2a25")) {
+          try { item.value = hex(await c.readValue()); }
+          catch (e) { item.value = "read failed: " + (e.message || e); }
+        }
+        try {
+          item.descriptors = [];
+          for (const d of await c.getDescriptors()) {
+            let value = "";
+            if (d.uuid === full("2901")) value = new TextDecoder().decode(await d.readValue());
+            item.descriptors.push(d.uuid + (value ? ' "' + value + '"' : ""));
+          }
+        } catch (e) { /* no descriptors, or the browser does not expose them */ }
         const label = INFO[c.uuid];
         if (label && props.includes("read")) {
           try {
@@ -4266,7 +4293,7 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
   }
 
   function begin(device, protocol, requested) {
-    session = { device, protocol, requested, profile: null };
+    session = { device, protocol, requested, profile: null, frames: [], listened: null };
   }
   function clear() { session = null; }
   function blockedReason() {
@@ -4279,6 +4306,54 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
     s.profile = await discover(s.device.gatt);
     return report();
   }
+  /* Passive capture. Turning notifications on writes only the standard 0x2902 setting, never printer data. */
+  async function listen(seconds, onFrame) {
+    const s = session;
+    if (!s || !s.device.gatt.connected) throw new Error("Connect a device first.");
+    if (s.protocol) throw new Error("Listening is for unidentified printers. The MXW01 driver already handles notifications.");
+    if (s.listening) throw new Error("Already listening.");
+    s.listening = true; s.frames = [];
+    const active = [], failed = [], start = Date.now();
+    try {
+      for (const service of await s.device.gatt.getPrimaryServices()) {
+        let list = [];
+        try { list = await service.getCharacteristics(); } catch (e) { continue; }
+        for (const c of list) {
+          if (!c.properties.notify && !c.properties.indicate) continue;
+          const handler = (event) => {
+            if (s.frames.length >= 200) return;
+            s.frames.push("+" + (Date.now() - start) + "ms " + c.uuid + "  " + hex(event.target.value));
+            if (onFrame) onFrame(s.frames.length);
+          };
+          c.addEventListener("characteristicvaluechanged", handler);
+          try { await c.startNotifications(); active.push([c, handler]); }
+          catch (e) { c.removeEventListener("characteristicvaluechanged", handler); failed.push(c.uuid + ": " + (e.message || e)); }
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+    } finally {
+      for (const [c, handler] of active) {
+        c.removeEventListener("characteristicvaluechanged", handler);
+        try { await c.stopNotifications(); } catch (e) { /* disconnected */ }
+      }
+      s.listening = false;
+    }
+    s.listened = { seconds, count: active.length, failed };
+    return report();
+  }
+  /* Common uses of these service UUIDs. A hint about the Bluetooth module, not proof of a print language. */
+  const HINTS = {
+    "18f0": "often seen on receipt printers that use ESC/POS",
+    "ff00": "used by several unrelated label and receipt printer families",
+    "ffe0": "generic serial module (HM-10 style)",
+    "ae30": "cat-printer family (MXW01 and relatives)",
+    "49535343": "Microchip/ISSC serial bridge: carries any language",
+    "6e400001": "Nordic UART serial bridge: carries any language"
+  };
+  function hint(uuid) {
+    return HINTS[uuid.slice(0, 8)] || (uuid.endsWith("-0000-1000-8000-00805f9b34fb") ? HINTS[uuid.slice(4, 8)] : "") || "";
+  }
+
   function report() {
     if (!session) return "No device connected.";
     const s = session, out = [
@@ -4293,23 +4368,36 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
       out.push("", "Services visible to this page: " + p.services.length);
       p.services.forEach((svc) => {
         out.push("", "Service " + svc.uuid);
+        if (hint(svc.uuid)) out.push("  hint (unverified): " + hint(svc.uuid));
         if (svc.error) out.push("  error: " + svc.error);
         svc.characteristics.forEach((c) => {
           const roles = [c.writable && "WRITABLE", c.notifying && "NOTIFY"].filter(Boolean).join(" + ");
           out.push("  " + c.uuid, "    properties: " + (c.props.join(", ") || "none") + (roles ? "  [" + roles + "]" : ""));
+          if (c.value) out.push("    value: " + c.value);
+          (c.descriptors || []).forEach((d) => out.push("    descriptor: " + d));
         });
       });
       if (!p.services.length) out.push("None. Add the printer's service UUID below, try the compatibility scan, then reconnect.");
       p.errors.forEach((e) => out.push("Warning: " + e));
     }
-    out.push("", "Service UUIDs requested:", ...s.requested.map((u) => "  " + u));
+    out.push("", "Maximum transmission size:",
+      "  Negotiated MTU: not exposed by Web Bluetooth.",
+      "  Not measured, because measuring needs test writes to the printer.",
+      "  Conservative chunk size until verified: 20 bytes. Web Bluetooth upper limit: 512 bytes.");
+    if (s.listened) {
+      out.push("", "Passive listen: " + s.listened.seconds + " s on " + s.listened.count + " characteristic(s), " + s.frames.length + " notification(s)");
+      s.listened.failed.forEach((f) => out.push("  could not subscribe " + f));
+      s.frames.forEach((f) => out.push("  " + f));
+    }
+    out.push("", "Service UUIDs requested: " + s.requested.length + (s.requested.length > 40 ? " (deep scan)" : ""));
+    if (s.requested.length <= 40) out.push(...s.requested.map((u) => "  " + u));
     return out.join("\n");
   }
   async function printImage() {
     throw new Error(blockedReason() || "No verified generic printer protocol. No print data was sent.");
   }
 
-  window.pbGenericBle = { normalizeUuid, serviceList, discover, begin, clear, inspect, report, blockedReason, printImage };
+  window.pbGenericBle = { normalizeUuid, serviceList, discover, begin, clear, inspect, listen, report, blockedReason, printImage };
 })();
 </script>
 <script id="blePrinterUiJs">
@@ -4403,7 +4491,19 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
     extra.onchange = () => { cfg.bleExtraServices = extra.value.trim(); save(); };
     prefix.onchange = () => { cfg.bleNamePrefix = prefix.value.trim(); save(); };
     compat.onchange = () => { cfg.bleCompatScan = compat.checked; save(); };
+    const deep = $id("bleDeep");
+    deep.checked = !!cfg.bleDeepScan;
+    deep.onchange = () => { cfg.bleDeepScan = deep.checked; save(); };
     $id("bleDiagRead").onclick = readServices;
+    $id("bleDiagListen").onclick = async () => {
+      const button = $id("bleDiagListen");
+      button.disabled = true;
+      showReport("Listening for 30 s. On the printer, try the feed button and open and close the paper cover.");
+      try {
+        showReport(await window.pbGenericBle.listen(30, (n) => showReport("Listening… " + n + " notification(s) received.")));
+      } catch (error) { showReport((error.message || error) + "\n\n" + window.pbGenericBle.report()); }
+      button.disabled = false;
+    };
     $id("bleDiagCopy").onclick = async () => {
       const out = $id("bleDiagReport");
       try { await navigator.clipboard.writeText(out.value); toast("Report copied"); }
@@ -4430,7 +4530,7 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
     }, 30000);
     try {
       // This call begins directly from the operator's button press, as Web Bluetooth requires.
-      const list = window.pbGenericBle.serviceList(cfg.bleExtraServices);
+      const list = window.pbGenericBle.serviceList(cfg.bleExtraServices, cfg.bleDeepScan && !cfg.bleCompatScan);
       const request = { optionalServices: list.services };
       if (cfg.bleCompatScan) {
         // Some Bluefy builds are reported to grant only services named in filters.
@@ -4537,9 +4637,10 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
           '<div class="rw"><span>Diagnostic mode</span><input type="checkbox" id="bleDiagOn" aria-label="Diagnostic mode"></div>' +
           '<div id="bleDiag" hidden>' +
           '<div class="rw"><span>Extra service UUIDs</span><input id="bleExtra" type="text" placeholder="e.g. ff10, ab12" autocapitalize="off" autocorrect="off" spellcheck="false"></div>' +
+          '<div class="rw"><span>Deep UUID scan (reconnect after changing)</span><input type="checkbox" id="bleDeep" aria-label="Deep UUID scan"></div>' +
           '<div class="rw"><span>Bluefy compatibility scan</span><input type="checkbox" id="bleCompat" aria-label="Bluefy compatibility scan"></div>' +
           '<div class="rw"><span>Device name starts with</span><input id="blePrefix" type="text" placeholder="for compatibility scan" autocapitalize="off" autocorrect="off" spellcheck="false"></div>' +
-          '<div class="rw"><button class="btn sm" id="bleDiagRead">Read services</button><button class="btn sm" id="bleDiagCopy">Copy report</button></div>' +
+          '<div class="rw"><button class="btn sm" id="bleDiagRead">Read services</button><button class="btn sm" id="bleDiagListen">Listen 30 s</button><button class="btn sm" id="bleDiagCopy">Copy report</button></div>' +
           '<textarea id="bleDiagReport" readonly rows="14" aria-label="BLE diagnostic report" style="width:100%;box-sizing:border-box;font:12px/1.4 monospace;user-select:text;-webkit-user-select:text"></textarea></div></div>';
         const mode =
           '<div class="sec">Printer mode</div><div class="rw"><span>Use</span><select id="printerMode">' +
