@@ -31,6 +31,7 @@
             row('Print darkness', sel('lkDk', [['light', 'Light'], ['normal', 'Normal'], ['dark', 'Dark']], cfg.thermalDensity || 'normal')) +
             row('Bilis ng pag-send', sel('lkSp', [['fast', 'Mabilis'], ['normal', 'Normal'], ['slow', 'Mabagal']], h.speed || 'normal')) +
             row('Huling natanggap', '<button class="btn sm" id="lkAgain">I-print ulit</button>') +
+            '<p class="hint">Kung walang piniling SPP port, ang Windows printer ang magpi-print.</p>' +
             '<p class="hint">Ang galing sa CAM ay nasa Event gallery, sa event na may dulong " - Hosting".</p>'
           : row('Type code', `<input id="lkCode" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="TYPE CODE"><button class="btn sm pri" id="lkJoin">Join</button>`)));
     say(status);
@@ -145,8 +146,10 @@
   };
 
   async function printNow(blob, onProgress = () => {}) {
+    port = port || (await navigator.serial?.getPorts())?.[0];
+    /* No SPP port chosen: use the printer selected under Windows printer. */
+    if (!port && window.pbPrint?.print && cfg.printerName) return printWindows(blob, onProgress);
     if (!navigator.serial) throw new Error('Gamitin ang Chrome o Edge sa HOST.');
-    port = port || (await navigator.serial.getPorts())[0];
     if (!port) throw new Error('Walang printer. Piliin muna ang SPP port sa HOST.');
     const data = await escpos(blob);
     say('Nagpi-print…');
@@ -176,6 +179,23 @@
       e.uncertain = started;
       throw e;
     }
+  }
+
+  async function printWindows(blob, onProgress) {
+    const name = cfg.printerName;
+    const st = await window.pbPrint.status(name);
+    if (!st.ok) throw new Error('Printer not ready: ' + st.text);
+    const img = await createImageBitmap(blob);
+    let src = document.createElement('canvas'); src.width = img.width; src.height = img.height;
+    src.getContext('2d').drawImage(img, 0, 0);
+    const mm = pbThermal();
+    let paper = {};
+    if (!mm) { const P = pbSheet(src, pbDpi(src.width, src.height)); src = P.cv; paper = { paper: P.key, paperWidthIn: P.pw, paperHeightIn: P.ph }; }
+    say('Nagpi-print sa ' + name + '…');
+    const r = await window.pbPrint.print({ printer: name, data: src.toDataURL('image/png'), w: src.width, h: src.height, copies: 1, bleed: true, thermalMm: mm, thermalDarkness: cfg.thermalDensity || 'normal', ...paper });
+    if (!r?.ok) throw new Error(r?.error || 'Hindi tinanggap ng printer.');
+    onProgress(100);
+    say('Tapos na ang pag-print ✓');
   }
 
   /* iPad: send the finished strip and wait for the laptop's answer. */
