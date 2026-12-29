@@ -21,26 +21,27 @@
     const row = (label, x) => `<div class="rw"><span>${label}</span>${x}</div>`;
     el.innerHTML = '<div class="sec">Hosting</div>' +
       row('Enable hosting', `<input type="checkbox" id="lkOn"${h.on ? ' checked' : ''}>`) +
-      (!h.on ? '' :
-        row('Device na ito', sel('lkRole', [['host', 'HOST'], ['cam', 'CAM']], h.role)) +
-        row('Status', '<b id="lkS"></b>') +
-        (host
-          ? row('Code', `<b>${h.code}</b>`) +
-            row('Printer (SPP)', '<button class="btn sm" id="lkPort">Piliin ang printer</button>') +
-            row('Thermal paper size', sel('lkMm', [['58', '58 mm'], ['80', '80 mm']], cfg.thermalSize || '58')) +
-            row('Print darkness', sel('lkDk', [['light', 'Light'], ['normal', 'Normal'], ['dark', 'Dark']], cfg.thermalDensity || 'normal')) +
-            row('Bilis ng pag-send', sel('lkSp', [['fast', 'Mabilis'], ['normal', 'Normal'], ['slow', 'Mabagal']], h.speed || 'normal')) +
-            row('Huling natanggap', '<button class="btn sm" id="lkAgain">I-print ulit</button>') +
-            '<p class="hint">Kung walang piniling SPP port, ang Windows printer ang magpi-print.</p>' +
-            '<p class="hint">Ang galing sa CAM ay nasa Event gallery, sa event na may dulong " - Hosting".</p>'
-          : row('Type code', `<input id="lkCode" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="TYPE CODE"><button class="btn sm pri" id="lkJoin">Join</button>`)));
+      row('Device na ito', sel('lkRole', [['host', 'HOST'], ['cam', 'CAM']], h.role)) +
+      row('Status', '<b id="lkS"></b>') +
+      (host
+        ? row('Code', `<b>${h.code || '-'}</b>`) +
+          row('Printer (SPP)', '<button class="btn sm" id="lkPort">Piliin ang printer</button>') +
+          row('Bilis ng pag-send (SPP)', sel('lkSp', [['fast', 'Mabilis'], ['normal', 'Normal'], ['slow', 'Mabagal']], h.speed || 'normal')) +
+          row('Huling natanggap', '<button class="btn sm" id="lkAgain">I-print ulit</button>') +
+          '<p class="hint">Ang laki ng papel at darkness ay galing sa settings ng Windows printer. Kung walang piniling SPP port, ang Windows printer ang magpi-print.</p>' +
+          '<p class="hint">Ang galing sa CAM ay nasa Event gallery, sa event na may dulong " - Hosting".</p>'
+        : row('Type code', `<input id="lkCode" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="TYPE CODE"><button class="btn sm pri" id="lkJoin">Join</button>`));
+    /* Hosting off: everything under "Enable hosting" is grayed out and cannot be clicked. */
+    if (!h.on) el.querySelectorAll('.rw, .hint').forEach((r, i) => {
+      if (!i) return;
+      r.style.opacity = '.4';
+      r.querySelectorAll('select, input, button').forEach((x) => (x.disabled = true));
+    });
     say(status);
     const on = (id, ev, fn) => { const x = el.querySelector('#' + id); if (x) x[ev] = fn; };
     on('lkOn', 'onchange', (e) => apply({ on: e.target.checked }));
     on('lkRole', 'onchange', (e) => apply({ role: e.target.value, code: '' }));
     on('lkPort', 'onclick', pickPort);
-    on('lkMm', 'onchange', (e) => { cfg.thermalSize = e.target.value; save(); });
-    on('lkDk', 'onchange', (e) => { cfg.thermalDensity = e.target.value; save(); });
     on('lkSp', 'onchange', (e) => { H().speed = e.target.value; save(); });
     on('lkAgain', 'onclick', () => (last ? print(last).catch((e) => note(e.message)) : note('Wala pang natanggap')));
     const box = el.querySelector('#lkCode');
@@ -113,8 +114,11 @@
     try { port = await navigator.serial.requestPort(); say('Napili na ang printer'); } catch (e) { say('Walang napiling port'); }
   }
 
+  /* Same paper size as the Windows printer settings. */
+  const dotsWide = () => ((window.pbThermal?.() || +cfg.thermalSize) === 80 ? 576 : 384);
+
   async function escpos(blob) {
-    const img = await createImageBitmap(blob), dots = +cfg.thermalSize === 80 ? 576 : 384;
+    const img = await createImageBitmap(blob), dots = dotsWide();
     const w = dots - 16, h = Math.round(w * img.height / img.width);
     const cv = document.createElement('canvas'); cv.width = dots; cv.height = h;
     const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, dots, h); x.drawImage(img, 8, 0, w, h);
@@ -157,7 +161,7 @@
     if (!port.writable) await port.open({ baudRate: 115200, bufferSize: 4096 });
     const writer = port.writable.getWriter();
     const gap = { fast: 20, normal: 45, slow: 90 }[H().speed || 'normal'];
-    const dots = +cfg.thermalSize === 80 ? 576 : 384;
+    const dots = dotsWide();
     let started = false;
     const t0 = Date.now();
     try {
