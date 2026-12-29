@@ -2159,9 +2159,19 @@ function review(resume){
 /* filters + output */
 function fil(){$('#fchips').innerHTML=Object.keys(FN).map(k=>`<button class="btn sm ${S.filter==k?'sel':''}" onclick="S.filter='${k}';fil()">${FN[k]}</button>`).join('');redraw()}
 function share(){$('#prev').toBlob(async b=>{const f=new File([b],'photobooth.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}}else{$('#bimg').src=URL.createObjectURL(b);$('#big').classList.add('on')}})}
+/* Desktop app: print silently through the Electron bridge (same payload as the Done button). No bridge = false, caller uses the dialog. */
+let pbSilentBusy=false;
+/* Printer type from Settings > Print. Until it is chosen, a POS/thermal printer name counts as thermal. Returns 58, 80 or 0 (normal printer). */
+function pbThermal(){const n=cfg.printerName||'',t=cfg.printType||(/pos|thermal|receipt|xp-/i.test(n)?'thermal':'normal');return t!=='thermal'?0:+(cfg.thermalSize||(/58/.test(n)?58:80))}
+function pbSilent(src,P,n,raw){if(cfg.printerMode==='portable'||!(window.pbPrint&&window.pbPrint.print))return false;
+ if(pbSilentBusy){toast('A print job is already running.');return true}pbSilentBusy=true;
+ (async()=>{try{const name=cfg.printerName||'';if(window.pbPrint.status){const st=await window.pbPrint.status(name);if(!st.ok)throw new Error('Printer not ready: '+st.text);}const mm=pbThermal();if(mm&&raw){src=raw;const pw=(mm==58?48:72)/25.4;P={key:'roll',pw,ph:pw*raw.height/raw.width}}
+  const data=src.toDataURL('image/png');toast('Printing\u2026');
+  for(let i=0;i<(n||1);i++){const r=await window.pbPrint.print({printer:name,data,w:src.width,h:src.height,copies:1,paper:P.key,paperWidthIn:P.pw,paperHeightIn:P.ph,bleed:true,thermalMm:pbThermal(),thermalDarkness:cfg.thermalDensity||'normal'});if(!r||!r.ok)throw new Error((r&&r.error)||'The printer did not accept the job.')}
+  toast('Sent to the printer.')}catch(e){console.warn(e);toast(String(e.message||e))}finally{pbSilentBusy=false}})();return true}
 function prt(){const L=LAY[cfg.layout]||{},pv=$('#prev');let src=pv;
  if(L.up==2){src=document.createElement('canvas');src.width=pv.width*2;src.height=pv.height;const x=src.getContext('2d');x.drawImage(pv,0,0);x.drawImage(pv,pv.width,0)}
- const P=pbSheet(src,pbDpi(pv.width,pv.height));pbPageCss(P);
+ const P=pbSheet(src,pbDpi(pv.width,pv.height));if(pbSilent(P.cv,P,1,pv))return;pbPageCss(P);
  const im=$('#pimg');im.src=P.cv.toDataURL('image/png');(im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(()=>setTimeout(()=>window.print(),120))}
 
 /* layout design screen */
@@ -2937,7 +2947,7 @@ if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener)navigator.med
 <script>
 /* Phase 2: Event Gallery (reopen, recover, reprint with copies, export, delete) */
 function printC(cv,n){let src=cv;const dpi=pbDpi(cv.width,cv.height);if(cv.width<700&&cv.height>cv.width*2){src=document.createElement('canvas');src.width=cv.width*2;src.height=cv.height;const x=src.getContext('2d');x.drawImage(cv,0,0);x.drawImage(cv,cv.width,0)}
- const P=pbSheet(src,dpi);src=P.cv;pbPageCss(P,true);
+ const P=pbSheet(src,dpi);src=P.cv;if(pbSilent(src,P,n,cv))return;pbPageCss(P,true);
  src.toBlob(b=>{const u=URL.createObjectURL(b),im=$('#pimg');document.querySelectorAll('.pextra').forEach(e=>e.remove());im.src=u;let last=im;for(let i=1;i<n;i++){const c=document.createElement('img');c.className='pextra';c.src=u;last.after(c);last=c}im.style.breakAfter='';last.style.breakAfter='auto';
   (im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(()=>setTimeout(()=>window.print(),150))},'image/png')}
 addEventListener('afterprint',()=>document.querySelectorAll('.pextra').forEach(e=>e.remove()));
@@ -3815,12 +3825,12 @@ async function printJob(){
  const portable=cfg.printerMode==='portable',P=portable?null:pbSheet(src,pbDpi(pv.width,pv.height));if(P)src=P.cv; /* roll paper: send the whole strip, any length */
  if(portable){
   if(!window.pbBlePrinter||!window.pbBlePrinter.printImage)throw new Error('Portable printer driver is not loaded. Restart the updated ReciBooth app.');
-  if(!window.pbBlePrinterConnection||!window.pbBlePrinterConnection.server.connected)throw new Error('MXW01 is not connected. Open Settings > Print and use Connect / Switch device.');
+  if(!window.pbBlePrinterConnection||!window.pbBlePrinterConnection.server.connected)throw new Error((window.pbGenericBle&&window.pbGenericBle.blockedReason())||'MXW01 is not connected. Open Settings > Print and use Connect / Switch device.');
   show(SPIN+'<h2>Sending to '+E(cfg.blePrinterName||'MXW01')+'…</h2><p>Keep the printer powered on.</p><p id="pbProg"></p>');
   try{await window.pbBlePrinter.printImage(src,cfg.blePrintQuality||'graphics',cfg.blePaperType||'continuous',cfg.blePrintDensity||'normal')}catch(e){throw e}
   return}
- if(window.pbPrint&&window.pbPrint.print){let r;show(SPIN+'<h2>Checking printer…</h2>');try{const st=await window.pbPrint.status(cfg.printerName||'');if(!st.ok)throw new Error('Printer not ready: '+st.text)}catch(e){throw new Error(String(e.message||e).replace(/^Error: /,'')||'Cannot read the printer status.')}
-  show(SPIN+'<h2>Printing your photos…</h2><p>Please wait</p>');try{r=await window.pbPrint.print({printer:cfg.printerName||'',data:src.toDataURL('image/png'),w:src.width,h:src.height,copies:1,paper:P.key,paperWidthIn:P.pw,paperHeightIn:P.ph,bleed:true})}catch(e){throw new Error('Cannot reach the printer service.')}
+ if(window.pbPrint&&window.pbPrint.print){let r;show(SPIN+'<h2>Checking printer…</h2>');try{const st=await window.pbPrint.status(cfg.printerName||'');if(!st.ok)throw new Error('Printer not ready: '+st.text);if(pbThermal()){src=pv;P.key='roll';P.pw=(pbThermal()==58?48:72)/25.4;P.ph=P.pw*pv.height/pv.width}}catch(e){throw new Error(String(e.message||e).replace(/^Error: /,'')||'Cannot read the printer status.')}
+  show(SPIN+'<h2>Printing your photos…</h2><p>Please wait</p>');try{r=await window.pbPrint.print({printer:cfg.printerName||'',data:src.toDataURL('image/png'),w:src.width,h:src.height,copies:1,paper:P.key,paperWidthIn:P.pw,paperHeightIn:P.ph,bleed:true,thermalMm:pbThermal(),thermalDarkness:cfg.thermalDensity||'normal'})}catch(e){throw new Error('Cannot reach the printer service.')}
   if(!r||!r.ok)throw new Error((r&&r.error)||'The printer did not accept the job.');return}
  if(cfg.printUrl){const blob=await new Promise(r=>src.toBlob(r,'image/png'));let j;
   try{const r=await fetch(cfg.printUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:cfg.mailKey||'',copies:1,paper:P.key,paperWidthIn:P.pw,paperHeightIn:P.ph,name:'photobooth-strip.png',type:'image/png',data:await b64(blob)})});j=await r.json()}
@@ -3842,7 +3852,7 @@ async function galleryPortablePrint(image){
  if(busy){toast('A print job is already running.');return false}busy=1;
  try{
   if(!window.pbBlePrinter||!window.pbBlePrinter.printImage)throw new Error('Portable printer driver is not loaded. Restart the updated ReciBooth app.');
-  if(!window.pbBlePrinterConnection||!window.pbBlePrinterConnection.server.connected)throw new Error('MXW01 is not connected. Open Settings > Print and use Connect / Switch device.');
+  if(!window.pbBlePrinterConnection||!window.pbBlePrinterConnection.server.connected)throw new Error((window.pbGenericBle&&window.pbGenericBle.blockedReason())||'MXW01 is not connected. Open Settings > Print and use Connect / Switch device.');
   show(SPIN+'<h2>Sending to '+E(cfg.blePrinterName||'MXW01')+'…</h2><p>One copy · keep the printer powered on.</p><p id="pbProg"></p>');
   await window.pbBlePrinter.printImage(image,cfg.blePrintQuality||'graphics',cfg.blePaperType||'continuous',cfg.blePrintDensity||'normal');
   show('<div class="kdi">&#10003;</div><h2>Sent to the portable printer</h2>');await SP(1200);return true
@@ -3878,7 +3888,12 @@ async function showStat(){let e=document.getElementById('prStat');if(!e){const x
 async function fillPrinters(){const b=document.getElementById('prBox');if(!b)return;
  if(!P()||!P().printers){b.innerHTML='<p class="hint">The printer list is available in the desktop app. In a normal browser the system print dialog is used.</p>';return}
  let L=[];try{L=await P().printers()}catch(e){}const st=await stat();
- b.innerHTML='<div class="rw"><span>Printer</span><select id="prSel" aria-label="Printer"><option value="">Default printer</option>'+L.map(p=>'<option value="'+E(p.name)+'"'+(p.name==cfg.printerName?' selected':'')+'>'+E(p.displayName||p.name)+(p.isDefault?' (default)':'')+' - '+E(p.text)+'</option>').join('')+'</select></div><div class="rw"><span>Status</span><b style="color:'+col(st&&st.ok)+'">'+E(st?st.text:'Unknown')+'</b><button class="btn sm" id="prRf">Refresh</button></div>'+(L.length?'':'<p class="hint">No printers found. Install the printer driver in Windows first.</p>');
+ b.innerHTML='<div class="rw"><span>Printer</span><select id="prSel" aria-label="Printer"><option value="">Default printer</option>'+L.map(p=>'<option value="'+E(p.name)+'"'+(p.name==cfg.printerName?' selected':'')+'>'+E(p.displayName||p.name)+(p.isDefault?' (default)':'')+' - '+E(p.text)+'</option>').join('')+'</select></div><div class="rw"><span>Status</span><b style="color:'+col(st&&st.ok)+'">'+E(st?st.text:'Unknown')+'</b><button class="btn sm" id="prRf">Refresh</button></div>'+(L.length?'':'<p class="hint">No printers found. Install the printer driver in Windows first.</p>')
+ +'<div class="rw"><span>Printer type</span><select id="prType" aria-label="Printer type"><option value="normal">Normal printer</option><option value="thermal">Thermal printer</option></select></div>'
+ +(pbThermal()?'<div class="rw"><span>Thermal paper size</span><select id="prMm" aria-label="Thermal paper size"><option value="58">58 mm</option><option value="80">80 mm</option></select></div><div class="rw"><span>Print darkness</span><select id="prDark" aria-label="Thermal print darkness"><option value="light">Light</option><option value="normal">Normal</option><option value="dark">Dark</option></select></div>':'');
+ const ty=document.getElementById('prType');ty.value=pbThermal()?'thermal':'normal';ty.onchange=function(){cfg.printType=this.value;save();fillPrinters()};
+ const dk=document.getElementById('prDark');if(dk){dk.value=cfg.thermalDensity||'normal';dk.onchange=function(){cfg.thermalDensity=this.value;save()}}
+ const mm=document.getElementById('prMm');if(mm){mm.value=String(pbThermal());mm.onchange=function(){cfg.thermalSize=this.value;save()}}
  document.getElementById('prSel').onchange=function(){cfg.printerName=this.value;save();fillPrinters();showStat()};document.getElementById('prRf').onclick=()=>{fillPrinters();showStat()}}
 const _sb=sbody;sbody=function(){_sb();try{const p=document.querySelector('#sbody .spane[data-t="Print"]');if(p&&!document.getElementById('prBox')){p.insertAdjacentHTML('afterbegin','<div class="sec">Printer</div><div id="prBox"></div>');fillPrinters()}}catch(e){console.warn(e)}};
 const f=document.getElementById('filters');if(f){new MutationObserver(()=>{if(f.classList.contains('on'))showStat()}).observe(f,{attributes:true,attributeFilter:['class']});setInterval(()=>{if(f.classList.contains('on'))showStat()},8000)}
@@ -4185,6 +4200,118 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
   window.pbBlePrinter={printImage,width:WIDTH,onNotification,resetNotifications};
 })();
 </script>
+<script id="genericBlePrinterJs">
+/* Generic BLE printer driver: discovery and diagnostics only.
+ * No print protocol has been verified, so this module never writes to a characteristic. */
+(() => {
+  const full = (short) => "0000" + short + "-0000-1000-8000-00805f9b34fb";
+  /* Services to ask permission for. Web Bluetooth hides every service that is not named here.
+   * Being on this list says nothing about which print language a device speaks. */
+  const CANDIDATES = [
+    ...["ae30", "18f0", "ff00", "ffe0", "fff0", "fee7", "180a", "180f"].map(full),
+    "49535343-fe7d-4ae5-8fa9-9fafd205e455",
+    "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+    "e7810a71-73ae-499d-8c15-faa9aef0c3f2"
+  ];
+  const INFO = { [full("2a29")]: "Manufacturer", [full("2a24")]: "Model", [full("2a26")]: "Firmware" };
+  const PROPS = ["read", "write", "writeWithoutResponse", "notify", "indicate"];
+  let session = null;
+
+  function normalizeUuid(text) {
+    const v = String(text).trim().toLowerCase().replace(/^0x/, "");
+    if (/^[0-9a-f]{4}$/.test(v)) return full(v);
+    if (/^[0-9a-f]{8}$/.test(v)) return v + "-0000-1000-8000-00805f9b34fb";
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v) ? v : null;
+  }
+  function serviceList(extra) {
+    const added = [], invalid = [];
+    String(extra || "").split(/[\s,;]+/).filter(Boolean).forEach((t) => {
+      const u = normalizeUuid(t);
+      if (u) added.push(u); else invalid.push(t);
+    });
+    return { services: [...new Set([...CANDIDATES, ...added])], invalid };
+  }
+
+  async function discover(server) {
+    const result = { services: [], info: {}, errors: [] };
+    let services = [];
+    try { services = await server.getPrimaryServices(); }
+    catch (e) {
+      if (!server.connected) throw e;
+      result.errors.push("Service discovery: " + (e.message || e));
+    }
+    for (const service of services) {
+      const entry = { uuid: service.uuid, characteristics: [] };
+      result.services.push(entry);
+      let list = [];
+      try { list = await service.getCharacteristics(); }
+      catch (e) { entry.error = String(e.message || e); continue; }
+      for (const c of list) {
+        const props = PROPS.filter((p) => c.properties && c.properties[p]);
+        entry.characteristics.push({
+          uuid: c.uuid, props,
+          writable: props.includes("write") || props.includes("writeWithoutResponse"),
+          notifying: props.includes("notify") || props.includes("indicate")
+        });
+        const label = INFO[c.uuid];
+        if (label && props.includes("read")) {
+          try {
+            const v = await c.readValue();
+            result.info[label] = new TextDecoder().decode(v).replace(/\0/g, "");
+          } catch (e) { result.errors.push(label + ": " + (e.message || e)); }
+        }
+      }
+    }
+    return result;
+  }
+
+  function begin(device, protocol, requested) {
+    session = { device, protocol, requested, profile: null };
+  }
+  function clear() { session = null; }
+  function blockedReason() {
+    if (!session || session.protocol || !session.device.gatt.connected) return "";
+    return "Connected to " + (session.device.name || "a BLE device") + ", but its printer protocol is not identified. No print data was sent.";
+  }
+  async function inspect() {
+    const s = session;
+    if (!s || !s.device.gatt.connected) throw new Error("Connect a device first.");
+    s.profile = await discover(s.device.gatt);
+    return report();
+  }
+  function report() {
+    if (!session) return "No device connected.";
+    const s = session, out = [
+      "Device: " + (s.device.name || "(unnamed)"),
+      "Browser ID: " + (s.device.id || "-"),
+      "Protocol: " + (s.protocol || "NOT IDENTIFIED (printing blocked)"),
+      "Browser: " + navigator.userAgent
+    ];
+    const p = s.profile;
+    if (p) {
+      Object.entries(p.info).forEach(([k, v]) => out.push(k + ": " + v));
+      out.push("", "Services visible to this page: " + p.services.length);
+      p.services.forEach((svc) => {
+        out.push("", "Service " + svc.uuid);
+        if (svc.error) out.push("  error: " + svc.error);
+        svc.characteristics.forEach((c) => {
+          const roles = [c.writable && "WRITABLE", c.notifying && "NOTIFY"].filter(Boolean).join(" + ");
+          out.push("  " + c.uuid, "    properties: " + (c.props.join(", ") || "none") + (roles ? "  [" + roles + "]" : ""));
+        });
+      });
+      if (!p.services.length) out.push("None. Add the printer's service UUID below, try the compatibility scan, then reconnect.");
+      p.errors.forEach((e) => out.push("Warning: " + e));
+    }
+    out.push("", "Service UUIDs requested:", ...s.requested.map((u) => "  " + u));
+    return out.join("\n");
+  }
+  async function printImage() {
+    throw new Error(blockedReason() || "No verified generic printer protocol. No print data was sent.");
+  }
+
+  window.pbGenericBle = { normalizeUuid, serviceList, discover, begin, clear, inspect, report, blockedReason, printImage };
+})();
+</script>
 <script id="blePrinterUiJs">
 /* Local BLE printer discovery and GATT connection for the Settings > Print panel. */
 (() => {
@@ -4209,12 +4336,13 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
     if (button) button.disabled = !(currentServer && currentServer.connected);
   }
   function disconnectPrinter() {
-    const name = cfg.blePrinterName || "printer";
+    const name = (currentDevice && currentDevice.name) || cfg.blePrinterName || "printer";
     if (window.pbBlePrinter && window.pbBlePrinter.resetNotifications) window.pbBlePrinter.resetNotifications();
     if (currentServer && currentServer.connected) currentServer.disconnect();
     currentServer = null;
     currentDevice = null;
     window.pbBlePrinterConnection = null;
+    window.pbGenericBle.clear();
     status("Disconnected from " + name);
     refreshDisconnectButton();
   }
@@ -4242,7 +4370,7 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
     if (!list || !hint) return;
     const rows = (devices || []).filter((d) => d && d.id);
     hint.textContent = rows.length
-      ? "Choose MXW01 or another compatible BLE printer."
+      ? "Choose your BLE printer."
       : "Scanning… Turn on the printer and keep it nearby.";
     list.innerHTML = rows.map((d) =>
       '<button class="btn sm" data-ble-id="' + esc(d.id) + '" style="display:block;width:100%;margin:8px 0;text-align:left">' +
@@ -4253,10 +4381,43 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
     });
   }
 
+  function showReport(text) {
+    const el = document.getElementById("bleDiagReport");
+    if (el) el.value = text;
+  }
+  async function readServices() {
+    showReport("Reading services…");
+    try { showReport(await window.pbGenericBle.inspect()); }
+    catch (error) { showReport("Diagnostics failed: " + (error.message || error)); }
+  }
+  function setupDiagnostics() {
+    const $id = (id) => document.getElementById(id);
+    const toggle = $id("bleDiagOn"), box = $id("bleDiag");
+    toggle.checked = !!cfg.bleDiagnostics;
+    box.hidden = !toggle.checked;
+    toggle.onchange = () => { cfg.bleDiagnostics = toggle.checked; box.hidden = !toggle.checked; save(); };
+    const extra = $id("bleExtra"), prefix = $id("blePrefix"), compat = $id("bleCompat");
+    extra.value = cfg.bleExtraServices || "";
+    prefix.value = cfg.bleNamePrefix || "";
+    compat.checked = !!cfg.bleCompatScan;
+    extra.onchange = () => { cfg.bleExtraServices = extra.value.trim(); save(); };
+    prefix.onchange = () => { cfg.bleNamePrefix = prefix.value.trim(); save(); };
+    compat.onchange = () => { cfg.bleCompatScan = compat.checked; save(); };
+    $id("bleDiagRead").onclick = readServices;
+    $id("bleDiagCopy").onclick = async () => {
+      const out = $id("bleDiagReport");
+      try { await navigator.clipboard.writeText(out.value); toast("Report copied"); }
+      catch (e) { out.focus(); out.select(); toast("Report selected: copy it manually"); }
+    };
+    showReport(window.pbGenericBle.report());
+    const reason = window.pbGenericBle.blockedReason();
+    if (reason) status(reason);
+  }
+
   async function connectOrSwitch() {
     ensureChooser();
     if (!navigator.bluetooth) {
-      status("This browser has no Bluetooth. Safari cannot connect to this printer: on iPad, open ReciBooth in the Bluefy browser.");
+      status("This browser has no Bluetooth. Safari cannot connect to BLE printers: on iPad, open ReciBooth in the Bluefy browser.");
       return;
     }
     const modal = document.getElementById("blePrinterChooser");
@@ -4269,10 +4430,16 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
     }, 30000);
     try {
       // This call begins directly from the operator's button press, as Web Bluetooth requires.
-      const device = await navigator.bluetooth.requestDevice({
-        acceptAllDevices: true,
-        optionalServices: [SERVICE]
-      });
+      const list = window.pbGenericBle.serviceList(cfg.bleExtraServices);
+      const request = { optionalServices: list.services };
+      if (cfg.bleCompatScan) {
+        // Some Bluefy builds are reported to grant only services named in filters.
+        request.filters = list.services.map((u) => ({ services: [u] }));
+        if (cfg.bleNamePrefix) request.filters.push({ namePrefix: cfg.bleNamePrefix });
+      } else {
+        request.acceptAllDevices = true;
+      }
+      const device = await navigator.bluetooth.requestDevice(request);
       clearTimeout(scanTimer);
       scanTimer = null;
       if (removeScanListener) removeScanListener();
@@ -4282,37 +4449,58 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
 
       if (currentServer && currentServer.connected) currentServer.disconnect();
       if (window.pbBlePrinter && window.pbBlePrinter.resetNotifications) window.pbBlePrinter.resetNotifications();
+      window.pbBlePrinterConnection = null;
+      window.pbGenericBle.clear();
       currentDevice = device;
       currentServer = await device.gatt.connect();
-      const service = await currentServer.getPrimaryService(SERVICE);
-      const control = await service.getCharacteristic(CONTROL);
-      const notifications = await service.getCharacteristic(NOTIFY);
-      const data = await service.getCharacteristic(DATA);
-      if (window.pbBlePrinter && window.pbBlePrinter.onNotification) {
-        notifications.addEventListener("characteristicvaluechanged", window.pbBlePrinter.onNotification);
-      }
-      if (notifications.properties.notify) await notifications.startNotifications();
-
-      cfg.blePrinterName = device.name || "MXW01";
-      save();
-      status("Connected: " + cfg.blePrinterName);
-      refreshDisconnectButton();
+      const server = currentServer;
       device.addEventListener("gattserverdisconnected", () => {
+        if (currentServer !== server) return;
         if (window.pbBlePrinter && window.pbBlePrinter.resetNotifications) window.pbBlePrinter.resetNotifications();
         currentServer = null;
         currentDevice = null;
         window.pbBlePrinterConnection = null;
-        status("Disconnected from " + (cfg.blePrinterName || "printer"));
+        window.pbGenericBle.clear();
+        status("Disconnected from " + (device.name || "printer"));
         refreshDisconnectButton();
+        showReport(window.pbGenericBle.report());
       }, { once: true });
-      // Keep the discovered GATT handles available to the later verified print driver.
-      window.pbBlePrinterConnection = { device, server: currentServer, service, control, notifications, data };
+
+      // MXW01 profile first, exactly as before. Anything else is handled as an unidentified device.
+      let mxw = null;
+      try {
+        const service = await server.getPrimaryService(SERVICE);
+        const control = await service.getCharacteristic(CONTROL);
+        const notifications = await service.getCharacteristic(NOTIFY);
+        const data = await service.getCharacteristic(DATA);
+        mxw = { service, control, notifications, data };
+      } catch (error) {
+        if (!server.connected) throw error;
+      }
+      if (mxw) {
+        if (window.pbBlePrinter && window.pbBlePrinter.onNotification) {
+          mxw.notifications.addEventListener("characteristicvaluechanged", window.pbBlePrinter.onNotification);
+        }
+        if (mxw.notifications.properties.notify) await mxw.notifications.startNotifications();
+        cfg.blePrinterName = device.name || "MXW01";
+        save();
+        window.pbBlePrinterConnection = Object.assign({ device, server }, mxw);
+        window.pbGenericBle.begin(device, "MXW01 / V5X (AE30 profile)", list.services);
+        status("Connected: " + cfg.blePrinterName);
+      } else {
+        window.pbGenericBle.begin(device, null, list.services);
+        status("Connected for diagnostics only: " + (device.name || "unnamed device") + ". Protocol not identified, printing is blocked.");
+      }
+      refreshDisconnectButton();
+      if (list.invalid.length) toast("Ignored invalid UUID: " + list.invalid.join(", "));
+      if (!mxw || cfg.bleDiagnostics) await readServices();
     } catch (error) {
       clearTimeout(scanTimer);
       scanTimer = null;
       if (removeScanListener) removeScanListener();
       removeScanListener = null;
       modal.style.display = "none";
+      if (!window.pbBlePrinterConnection && currentServer && currentServer.connected && !window.pbGenericBle.blockedReason()) currentServer.disconnect();
       status("Not connected: " + ((error && error.message) || "BLE scan or connection failed"));
     }
   }
@@ -4328,7 +4516,7 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
         const printerHeading = printerBox && printerBox.previousElementSibling;
         if (printerHeading && printerHeading.classList.contains("sec")) printerHeading.textContent = "Windows printer";
         const section =
-          '<div class="sec">Fun Print / MXW01 (BLE)</div>' +
+          '<div class="sec">Portable BLE printer</div>' +
           '<div id="blePrinterPanel"><div class="rw"><span>Device</span>' +
           '<b id="blePrinterStatus">' + esc(cfg.blePrinterName ? "Saved: " + cfg.blePrinterName : "Not connected") + '</b>' +
           '<button class="btn sm" id="blePrinterConnect">Connect / Switch device</button>' +
@@ -4345,10 +4533,17 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
           '<div class="rw"><span>Paper type</span><select id="blePaperType">' +
           '<option value="continuous">Gapless continuous paper</option><option value="label">Label paper with gaps</option>' +
           '</select></div>' +
-          '<p class="hint">Prints locally over BLE when Portable printer is selected. Keep the printer powered on and nearby.</p></div>';
+          '<p class="hint">Printing works with MXW01. Other BLE printers can connect for diagnostics only.</p>' +
+          '<div class="rw"><span>Diagnostic mode</span><input type="checkbox" id="bleDiagOn" aria-label="Diagnostic mode"></div>' +
+          '<div id="bleDiag" hidden>' +
+          '<div class="rw"><span>Extra service UUIDs</span><input id="bleExtra" type="text" placeholder="e.g. ff10, ab12" autocapitalize="off" autocorrect="off" spellcheck="false"></div>' +
+          '<div class="rw"><span>Bluefy compatibility scan</span><input type="checkbox" id="bleCompat" aria-label="Bluefy compatibility scan"></div>' +
+          '<div class="rw"><span>Device name starts with</span><input id="blePrefix" type="text" placeholder="for compatibility scan" autocapitalize="off" autocorrect="off" spellcheck="false"></div>' +
+          '<div class="rw"><button class="btn sm" id="bleDiagRead">Read services</button><button class="btn sm" id="bleDiagCopy">Copy report</button></div>' +
+          '<textarea id="bleDiagReport" readonly rows="14" aria-label="BLE diagnostic report" style="width:100%;box-sizing:border-box;font:12px/1.4 monospace;user-select:text;-webkit-user-select:text"></textarea></div></div>';
         const mode =
           '<div class="sec">Printer mode</div><div class="rw"><span>Use</span><select id="printerMode">' +
-          '<option value="windows">Normal printer (Windows)</option><option value="portable">Portable printer (MXW01 BLE)</option>' +
+          '<option value="windows">Normal printer (Windows)</option><option value="portable">Portable printer (BLE)</option>' +
           '</select></div>';
         panel.insertAdjacentHTML("afterbegin", mode);
         if (printerHeading) printerHeading.insertAdjacentHTML("beforebegin", section);
@@ -4398,6 +4593,7 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
         document.getElementById("blePrinterConnect").onclick = connectOrSwitch;
         document.getElementById("blePrinterDisconnect").onclick = disconnectPrinter;
         refreshDisconnectButton();
+        setupDiagnostics();
         if (typeof fillPrinters === "function") fillPrinters();
       } catch (error) {
         console.warn("BLE printer panel", error);
