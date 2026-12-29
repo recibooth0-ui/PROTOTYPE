@@ -1,6 +1,7 @@
 /* MXW01/V5X BLE printer adapter. Protocol source notes are in MXW01-PRINTING.md. */
 (() => {
   const WIDTH = 384;
+  const ROW_DELAY_MS = 4; // pause between rows (was 12). Lower = data arrives sooner; raise it if rows go missing
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const FLOW_PAUSE = new Set(["AA01", "5178AE0101001070FF", "2221A800010020E0FF", "2221AE0101001070FF", "2221AE0001000000"]);
   const FLOW_RESUME = new Set(["AA00", "5178AE0101000000FF", "2221A80001003090FF", "2221AE0101000000FF", "2221AE0001001000"]);
@@ -155,7 +156,7 @@
           // buffer pause/resume asynchronously; honor those before sending more.
           if(hd&&offset+48<bytesPerRow)await sleep(4);
         }
-        await sleep(12);
+        await sleep(ROW_DELAY_MS);
       }
       await waitForFlowReady();
       // Ignore earlier idle/ready notifications; completion must follow this job's flush.
