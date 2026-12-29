@@ -3822,7 +3822,7 @@ const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.re
 async function printJob(){
  const L=LAY[cfg.layout]||{},pv=$('#prev');let src=pv;
  if(L.up==2){src=document.createElement('canvas');src.width=pv.width*2;src.height=pv.height;const x=src.getContext('2d');x.drawImage(pv,0,0);x.drawImage(pv,pv.width,0)}
- if(window.pbLink&&pbLink.isCam()){show(SPIN+'<h2>Sending to the laptop…</h2><p>Keep the laptop tab open.</p>');await pbLink.send(src,S.sid||S.t||Date.now());return}
+ if(window.pbLink&&pbLink.isCam()){show(SPIN+'<h2>Sending to the HOST…</h2><p>Keep the HOST screen open.</p><p id="pbProg"></p>');await pbLink.send(src,S.sid||S.t||Date.now());return}
   const portable=cfg.printerMode==='portable',P=portable?null:pbSheet(src,pbDpi(pv.width,pv.height));if(P)src=P.cv; /* roll paper: send the whole strip, any length */
  if(portable){
   if(!window.pbBlePrinter||!window.pbBlePrinter.printImage)throw new Error('Portable printer driver is not loaded. Restart the updated ReciBooth app.');
