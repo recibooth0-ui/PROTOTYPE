@@ -2642,9 +2642,9 @@ async function layoutsV2(){
   for(let b=0;b<21;b++)for(let a=0;a<21;a++){const inF=(a<8&&b<8)||(a>12&&b<8)||(a<8&&b>12);seed=(seed*73+19)%211;if(!inF&&seed%2)s+=`<rect x="${a}" y="${b}" width="1" height="1" fill="${INK}"/>`}
   return`<g transform="translate(${f1(x)} ${f1(y)}) scale(${f1(size/21)})" shape-rendering="crispEdges">${s}</g>`};
  try{await document.fonts.load("700 40px 'Anybody'")}catch(e){}
- async function build(key,name,paper,idx,fn){
+ async function build(key,name,paper,idx,fn,Wd=W){
   let n=0,so=0;const ls=[],sv=[],mk=l=>{l.id='lv'+idx+'_'+(n++);ls.push(l);return l};
-  const bg=mk(L('bg',{name:'Background',color:paper,w:W,h:100}));
+  const bg=mk(L('bg',{name:'Background',color:paper,w:Wd,h:100}));
   const T0=(nm,t,o)=>mk(L('text',Object.assign({name:nm,t,fs:30,col:INK,wt:700,ff:SAN,lk:true,x:0,y:0,w:0,h:0},o)));
   const c={
    sv,mw,
@@ -2656,9 +2656,9 @@ async function layoutsV2(){
   };
   const H=Math.round(fn(c));bg.h=H;
   const assets={};
-  if(sv.length){const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${sv.join('')}</svg>`,id='lv-'+key;assets[id]=await svg2blob(svg,W,H);
-   const im=L('image',{name:'Decoration',a:id,x:0,y:0,w:W,h:H,lk:true,ar:W/H});im.id='lv'+idx+'_deco';ls.splice(1,0,im)}
-  return{id:'builtin-'+key,name,W,H,dpi:300,layers:ls,assets,t:Date.now()+(10-idx)*1000,kind:'layout',base:'strip4'}}
+  if(sv.length){const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}">${sv.join('')}</svg>`,id='lv-'+key;assets[id]=await svg2blob(svg,Wd,H);
+   const im=L('image',{name:'Decoration',a:id,x:0,y:0,w:Wd,h:H,lk:true,ar:Wd/H});im.id='lv'+idx+'_deco';ls.splice(1,0,im)}
+  return{id:'builtin-'+key,name,W:Wd,H,dpi:300,layers:ls,assets,t:Date.now()+(10-idx)*1000,kind:'layout',base:'strip4'}}
 
  /* 1. Receipt strip: 3 photos */
  const receipt=c=>{const P=5*u,CW=W-2*P;let y=6*u;
@@ -2686,7 +2686,7 @@ async function layoutsV2(){
 
  /* 3. Postcard 2x2: 4 photos */
  const post=c=>{const P=8*u,gp=5*u,sw=(W-2*P-gp)/2,sh=sw*5/4;let y=P;
-  for(let r=0;r<2;r++)for(let k=0;k<2;k++)c.SLOT(P+k*(sw+gp),y+r*(sh+gp),sw,sh,0);
+  for(let r=0;r<2;r++)for(let k=0;k<2;k++)c.SLOT(P+k*(sw+gp),y+r*(sh+gp),sw,sh,5);
   y+=2*sh+gp+6*u;
   c.TC('Logo','PHOTOBOOTH',P+225,y+38,75.6,{ff:SAN,wt:700,dyn:'caption',mw:450});
   c.TC('Date','',P+66,y+100,20.8,{ff:SAN,wt:600,dyn:'date',t:new Date().toLocaleDateString()});
@@ -2699,7 +2699,7 @@ async function layoutsV2(){
 
  /* 4. Wedding card: 1 photo */
  const card=c=>{const H0=1424,sw=.79*W;
-  c.SLOT(.105*W,.09*H0,sw,sw,0);
+  c.SLOT(.105*W,.09*H0,sw,sw,14);
   c.TL('Script top','Together',.04*W,.04*H0+43,85,{ff:SCR,wt:'italic 300',lk:false});
   c.TR('Script bottom','Forever',W-.04*W,.70*H0+43,85,{ff:SCR,wt:'italic 300'});
   c.TC('Names','PHOTOBOOTH',W/2,.77*H0+43,85,{ff:GOT,wt:300,dyn:'caption',mw:W-8*u});
@@ -2714,7 +2714,7 @@ async function layoutsV2(){
   c.TC('Label','ITEMS',W/2,y+15,28.4,{ff:CUR,wt:400});y+=30;hr();
   [['PHOTO PRINT','1 PC'],['GOOD VIBES','UNLIMITED']].forEach(([a,b],i)=>{c.TL('Row '+(i+1),a,P,y+18+i*37,24.6,{ff:CUR,wt:400});c.TR('Row value '+(i+1),b,W-P,y+18+i*37,24.6,{ff:CUR,wt:400})});y+=74;hr();
   c.TL('Total','TOTAL',P,y+18,24.6,{ff:CUR,wt:400});c.TR('Total value','1 PC',W-P,y+18,24.6,{ff:CUR,wt:400});y+=37;hr();
-  y+=3*u;const ph=CW*230/200;c.SLOT(P,y,CW,ph,0);y+=ph+u;
+  y+=3*u;const ph=CW*230/200;c.SLOT(P,y,CW,ph,14);y+=ph+u;
   c.TR('Tag','PHOTO BY YOU',W-P,y+15,24.6,{ff:CUR,wt:400});y+=30+u;
   ['DATE:','TIME:','BOOTH:'].forEach((t,i)=>c.TL('Info '+(i+1),t,P,y+18+i*35,24.6,{ff:SAN,wt:700}));
   c.TC('Info date','',W-P-90,y+18,24.6,{ff:SAN,wt:700,dyn:'date',t:new Date().toLocaleDateString()});
@@ -2731,7 +2731,7 @@ async function layoutsV2(){
   c.TC('Title','PHOTOBOOTH',W/2,y+38,75.6,{ff:SAN,wt:800,dyn:'caption',mw:CW});y+=76+6*u;
   c.TC('Subtitle 1','PHOTO ALBUM',W/2,y+23,34,{ff:SAN,wt:700});c.TC('Subtitle 2','‘MEMORIES’ vol.1',W/2,y+69,34,{ff:SAN,wt:700});y+=92+5*u;
   c.TC('Edition','SPECIAL EDITION',W/2,y+23,34,{ff:SAN,wt:700});y+=46+4*u;
-  const ps=W*.5;c.SLOT((W-ps)/2,y,ps,ps,0);y+=ps+5*u;
+  const ps=W*.5;c.SLOT((W-ps)/2,y,ps,ps,5);y+=ps+5*u;
   const dt=()=>{y+=1.5*u;c.sv.push(dots(P,W-P,y));y+=1.5*u};
   dt();c.TL('Head no','NO',P,y+16+9,31,{ff:SAN,wt:700});c.TL('Head track','TRACKLIST',P+c.mw('NO',31,700,SAN)+6*u,y+25,31,{ff:SAN,wt:700});y+=u+32+u;dt();
   y+=2*u;const nm=['Say cheese','Silly face','Cute pose','Group hug','One more!'];
@@ -2741,15 +2741,82 @@ async function layoutsV2(){
   c.TC('Thanks','THANK YOU FOR VISITING ♡',W/2,y+u+15,30,{ff:SAN,wt:700});y+=2*u+30;dt();
   return y+5*u};
 
+ /* 7. Exhibit ticket: 1 photo, black and white, turned 90 degrees, long ticket (813 x 1800) that fills its own page */
+ const today=new Date().toLocaleDateString();
+ const tix=c=>{const ink='#111111',K=1800/1152,HW=813/2,first=c.sv.length,made=[];
+  const T=(nm,t,x,cy,fs,o)=>{const l=c.TL(nm,t,x,cy,fs,Object.assign({col:ink},o));made.push(l);return l},TR=(nm,t,x,cy,fs,o)=>{const l=c.TR(nm,t,x,cy,fs,Object.assign({col:ink},o));made.push(l);return l};
+  /* drawn flat (1152 x 520, long ticket), then rotated; no outline around the ticket */
+  c.sv.push(`<line x1="392" y1="0" x2="392" y2="520" stroke="${ink}" stroke-width="3" stroke-dasharray="4 9"/>`);
+  let by=34;[8,3,5,12,3,7,3,10,5,3,8,3,7,12,3,5,8,3,6,10].forEach(h=>{if(by+h<=486)c.sv.push(`<rect x="1010" y="${by}" width="112" height="${h}" fill="${ink}"/>`);by+=h+15});
+  made.push(c.SLOT(40,34,312,416,5));
+  T('Credit','© PHOTOBOOTH CO., LTD.',40,482,15);
+  T('Role','PHOTOGRAPHER',428,56,22);T('Who','YOU',428,90,22);
+  TR('Show','1ST PHOTO EXHIBITION',976,56,22,{wt:700});TR('Show name','DAYDREAM',976,92,28,{ff:SCR,wt:'italic 700'});
+  T('Event','DAYDREAM',428,260,34);T('Ticket date',today,428,304,34,{dyn:'date'});
+  T('Hours','10:00 AM  -  07:00 PM',428,348,34);T('Venue','PHOTOBOOTH Studio',428,392,34);
+  T('Address','12, Memory Lane, Happy Town',428,474,26,{ff:GEO,wt:'italic 400'});
+  c.sv.splice(first,0,`<g transform="translate(${HW} 900) rotate(90) scale(${K}) translate(-576 -260)">`);c.sv.push('</g>');
+  made.forEach(l=>{const cx=HW-(l.y+l.h/2-260)*K,cy=900+(l.x+l.w/2-576)*K;l.w*=K;l.h*=K;l.x=cx-l.w/2;l.y=cy-l.h/2;l.r=90;if(l.fs)l.fs*=K;if(l.mw)l.mw*=K;if(l.bw)l.bw=Math.round(l.bw*K)});
+  return 1800};
+
+ /* 8. Newspaper: 3 photos */
+ const news=c=>{const k=945/336,z=v=>v*k,ser={ff:GEO,wt:700},it={ff:GEO,wt:'italic 400'},wh={ff:GEO,wt:700,col:'#ffffff'};
+  const box=(x,y,w,h)=>c.sv.push(`<rect x="${z(x)}" y="${z(y)}" width="${z(w)}" height="${z(h)}" fill="#111111"/>`);
+  const frame=x=>c.sv.push(`<rect x="${z(x)}" y="${z(38)}" width="${z(56)}" height="${z(28)}" fill="none" stroke="#111111" stroke-width="5"/>`);
+  frame(21);frame(259);
+  c.TC('Left 1','HOT',z(49),z(47),z(8),ser);c.TC('Left 2','STORY',z(49),z(57),z(8),ser);
+  c.TC('Right 1','LIMITED',z(287),z(47),z(8),ser);c.TC('Right 2','PRINT',z(287),z(57),z(8),ser);
+  c.TC('Masthead','✶ The Daily Smile ✶',z(168),z(53),z(18),{ff:"'Old English Text MT',"+GEO,wt:700,mw:z(174)});
+  box(21,80,295,15);c.TC('Volume','VOL. 1, NO. 1',z(62),z(88),z(7),wh);c.TC('Issue','FRONT PAGE',z(168),z(88),z(7),wh);c.TC('Year',String(new Date().getFullYear()),z(298),z(88),z(7),wh);
+  c.TC('Head 1','Meet today’s',z(168),z(114),z(24),{ff:GEO,wt:'italic 700',mw:z(290)});
+  c.TC('Head 2','HEADLINERS',z(168),z(143),z(38),{ff:GEO,wt:900,mw:z(294)});
+  box(21,166,295,5);box(21,175,295,1.5);
+  c.SLOT(z(21),z(185),z(295),z(195),5);
+  box(21,391,93,44);c.TC('Box 1','BIG NEWS:',z(67.5),z(405),z(12),wh);c.TC('Box 2','BEST DAY',z(67.5),z(421),z(12),wh);
+  ['Sources confirm that the smiles were real and the laughs',' were loud. Witnesses say nobody wanted to go home,','and the camera was happy to keep every second of it.'].forEach((t,i)=>c.TC('Story '+(i+1),t.trim(),z(217),z(401+i*12.5),z(8.4),Object.assign({mw:z(196)},it)));
+  c.SLOT(z(21),z(443),z(295),z(196),5);c.SLOT(z(21),z(651),z(295),z(196),5);
+  ['Weather report: sunny faces all day, with a strong chance of giggles.','Experts advise keeping this copy somewhere safe, because one day','you will find it again and remember the outfits, the inside jokes,','the silly poses, and the people who stood right beside you.','Until the next edition, stay curious, stay kind, and keep smiling.'].forEach((t,i)=>c.TC('Footer story '+(i+1),t,z(168),z(866+i*19),z(10.4),Object.assign({mw:z(295)},it)));
+  box(21,963,295,26);c.TC('Foot','PHOTOBOOTH  ✶  DAILY SMILE STUDIO  ✶  EXTRA',z(168),z(976.5),z(9),Object.assign({mw:z(280)},wh));
+  return Math.round(z(1024))};
+
+ /* 9. Photo bill: 1 photo (4x6) */
+ const bill=c=>{const k=1200/682,z=v=>v*k,m={ff:CUR,wt:400},mb={ff:CUR,wt:700},ln=y=>c.sv.push(dash(z(46),z(636),z(y)));
+  c.TC('Title','SNAP · SHOT · SHOP',z(341),z(58),z(31),{ff:CUR,wt:900,mw:z(590)});
+  c.TL('Order','TICKET #0001',z(46),z(122),z(20),m);c.TC('Date','',z(470),z(122),z(20),{ff:CUR,wt:400,dyn:'date',t:today});c.TC('Time','',z(600),z(122),z(20),{ff:CUR,wt:400,dyn:'time',t:'00:00'});
+  ln(146);c.SLOT(z(48),z(167),z(586),z(509),5);ln(698);
+  c.TL('Note label','MEMO:',z(46),z(724),z(21),mb);c.TL('Note','you are my favorite',z(46),z(751),z(21),m);ln(782);
+  c.TL('Items','SMILES',z(46),z(809),z(21),m);c.TL('Total','CHANGE',z(46),z(834),z(21),m);
+  c.TR('Items value','1 x HAPPY DAY',z(636),z(809),z(21),m);c.TR('Total value','KEEP IT',z(636),z(834),z(21),m);ln(858);
+  c.sv.push(barcode(z(151),z(874),z(381),z(58)));
+  c.TC('Number','0001',z(341),z(950),z(19),m);c.TC('Thanks','see you again, bestie',z(341),z(979),z(18),m);
+  return 1800};
+
+ /* 10. Smile receipt: 1 photo */
+ const slip=c=>{const P=60,R=885,b={ff:CUR,wt:700},ln=(y,x1=P,x2=R)=>c.sv.push(dash(x1,x2,y)),sq=y=>c.sv.push(`<rect x="855" y="${y}" width="30" height="30" fill="none" stroke="#000000" stroke-width="4"/>`);
+  c.TC('Title','SNAP SLIP',W/2,110,130,{ff:CUR,wt:900,mw:825});c.TC('Subtitle','KEEP ON SMILING!',W/2,200,40,b);
+  ['Photographer:','Model:','Date:'].forEach((t,i)=>c.TL('Info '+(i+1),t,P,280+i*52,38,b));c.TC('Date','',300,384,36,{ff:CUR,wt:700,dyn:'date',t:today});
+  c.TR('Box 1','Solo',835,285,38,b);c.TR('Box 2','Squad',835,337,38,b);sq(270);sq(322);
+  ln(425);[['No.',P],['Mood',185],['Pose',375],['Qty.',580],['Smiles',730]].forEach(([t,x])=>c.TL('Col '+t,t,x,458,34,b));ln(492);
+  c.SLOT(P,520,825,940,5);
+  c.TL('Extra','Extras',P,1505,36,b);ln(1540);
+  [['Total Poses :',1610],['Giggles :',1690],['Total Joy :',1770]].forEach(([t,y])=>{c.TL(t,t,P,y,52,b);c.sv.push(`<line x1="520" y1="${y+22}" x2="${R}" y2="${y+22}" stroke="#000" stroke-width="3"/>`)});
+  ln(1825);c.TL('Sign','Your Signature',P,1875,36,b);c.sv.push(`<line x1="${P}" y1="1975" x2="${R}" y2="1975" stroke="#000" stroke-width="3"/>`);
+  c.TC('Bye 1','Come back soon!',W/2,2045,56,b);c.TC('Bye 2','Stay awesome :)',W/2,2105,36,b);
+  c.sv.push(barcode(170,2150,605,120));return 2320};
+
  const paper0='#ffffff';
  return[await build('receipt','Receipt strip',paper0,0,receipt),await build('film','Film strip','#ffffff',1,film),await build('postcard','Postcard 2x2','#ffffff',2,post),
-  await build('wedding','Wedding card','#ffffff',3,card),await build('track','Track receipt','#ffffff',4,trk),await build('tracklist','Tracklist card','#ffffff',5,lst)]}
+  await build('wedding','Wedding card','#ffffff',3,card),await build('track','Track receipt','#ffffff',4,trk),await build('tracklist','Tracklist card','#ffffff',5,lst),
+  await build('exhibit','Exhibit ticket','#ffffff',6,tix,813),await build('news','Newspaper','#f4f2ee',7,news),await build('bill','Photo bill','#e9e9e9',8,bill,1200),await build('slip','Snap slip','#ffffff',9,slip)]}
 const SEED=(async()=>{try{if(!localStorage.getItem('pb_seed_ticket2')){const a=await dbAll(),h=localStorage.getItem('pb_seed_ticket');if(!h||a.some(t=>t.id=='builtin-ticket'))await dbPut(ticketTpl());localStorage.setItem('pb_seed_ticket2','1');localStorage.setItem('pb_seed_ticket','1')}}catch(e){}
  try{if(!localStorage.getItem('pb_seed_xmas1')){const a=await dbAll();if(!a.some(t=>t.id=='builtin-xmas'))await dbPut(await xmasTpl());localStorage.setItem('pb_seed_xmas1','1')}}catch(e){}
  try{if(!localStorage.getItem('pb_seed_lay2')){const have=new Set((await dbAll()).map(t=>t.id));for(const t of await layoutsV2())if(!have.has(t.id))await dbPut(t);localStorage.setItem('pb_seed_lay2','1')}}catch(e){console.warn('layout seed',e)}
  try{if(!localStorage.getItem('pb_seed_trk2')){const t=(await layoutsV2()).find(x=>x.id=='builtin-track'),a=await dbAll();if(t&&a.some(x=>x.id==t.id))await dbPut(t);localStorage.setItem('pb_seed_trk2','1')}}catch(e){console.warn('track reseed',e)}
+ try{if(!localStorage.getItem('pb_seed_outline1')){const W1={'builtin-postcard':5,'builtin-wedding':14,'builtin-track':14,'builtin-tracklist':5};for(const t of await dbAll())if(W1[t.id]){t.layers.forEach(l=>{if(l.type=='slot'){l.bw=W1[t.id];l.bc='#000000'}});await dbPut(t)}localStorage.setItem('pb_seed_outline1','1')}}catch(e){console.warn('outline update',e)}
+ try{if(!localStorage.getItem('pb_seed_exbill1')){const a=await dbAll(),L2=await layoutsV2();for(const id of['builtin-exhibit','builtin-bill']){const o=a.find(x=>x.id==id),t=L2.find(x=>x.id==id);if(o&&t){t.t=o.t;await dbPut(t)}}localStorage.setItem('pb_seed_exbill1','1')}}catch(e){console.warn('exhibit/bill update',e)}
+ try{if(!localStorage.getItem('pb_seed_exlong1')){const o=(await dbAll()).find(x=>x.id=='builtin-exhibit'),t=(await layoutsV2()).find(x=>x.id=='builtin-exhibit');if(o&&t){t.t=o.t;await dbPut(t)}localStorage.setItem('pb_seed_exlong1','1')}}catch(e){console.warn('exhibit update',e)}
  /* self-heal missing defaults even when one saved layout remains; never replace existing/custom designs */
- try{const a=await dbAll(),have=new Set(a.map(t=>t.id)),ids=['builtin-ticket','builtin-xmas','builtin-receipt','builtin-film','builtin-postcard','builtin-wedding','builtin-track','builtin-tracklist'];
+ try{const a=await dbAll(),have=new Set(a.map(t=>t.id)),ids=['builtin-ticket','builtin-xmas','builtin-receipt','builtin-film','builtin-postcard','builtin-wedding','builtin-track','builtin-tracklist','builtin-exhibit','builtin-news','builtin-bill','builtin-slip'];
   if(ids.some(id=>!have.has(id)))for(const t of [await ticketTpl(),await xmasTpl(),...await layoutsV2()])if(!have.has(t.id))await dbPut(t)
  }catch(e){console.warn('layout reseed',e)}})();
 async function pickCards(){await SEED;const tk=++pcT;let all=[];try{all=(await dbAll()).sort((a,b)=>b.t-a.t)}catch(e){}if(tk!==pcT)return;TL=all;const a=all.filter(t=>nSl(t)>0),box=$('#lcards');if(!box)return;if(!a.length){box.innerHTML=`<button class="btn lc" data-k="strip4" onclick="pickLay('strip4')" aria-label="${LAY.strip4.n}"><canvas></canvas><b>${LAY.strip4.n}</b><span class="hint" style="margin:0">${LAY.strip4.shots} photos</span></button>`;drawLp();return}
