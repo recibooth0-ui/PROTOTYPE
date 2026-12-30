@@ -16,6 +16,50 @@
     return window.pbPrint?.print && cfg.printerName ? 'windows' : 'spp';
   };
 
+  /* "Enable hosting" switch: spring movement, with motion blur that follows the knob's speed. */
+  let shown, pos = 0, vel = 0, raf = 0;
+  const css = document.createElement('style');
+  css.textContent = '.lksw{position:relative;display:inline-block;width:64px;height:44px;flex:none;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
+    '.lksw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}' +
+    '.lksw svg{position:absolute;left:0;top:5px;overflow:visible;border-radius:17px}' +
+    '.lksw input:focus-visible+svg{outline:3px solid var(--a);outline-offset:3px}';
+  document.head.appendChild(css);
+  const toggle = (on) => `<label class="lksw"><input type="checkbox" role="switch" aria-label="Enable hosting" id="lkOn"${on ? ' checked' : ''}>` +
+    '<svg width="64" height="34" viewBox="0 0 64 34" aria-hidden="true">' +
+    '<filter id="lkBlur" filterUnits="userSpaceOnUse" x="-16" y="-4" width="96" height="42"><feGaussianBlur stdDeviation="0 0"/></filter>' +
+    '<rect width="64" height="34" rx="17" style="fill:var(--lo)"/><rect id="lkFill" width="64" height="34" rx="17" style="fill:var(--acc)"/>' +
+    '<rect x=".75" y=".75" width="62.5" height="32.5" rx="16.25" fill="none" style="stroke:var(--edge)" stroke-width="1.5"/>' +
+    '<ellipse id="lkKnob" cy="17" rx="13" ry="13"/></svg></label>';
+
+  function slide(el, on) {
+    const knob = el.querySelector('#lkKnob'), fill = el.querySelector('#lkFill'), blur = el.querySelector('#lkBlur feGaussianBlur');
+    const to = on ? 1 : 0;
+    const draw = () => {
+      const speed = Math.abs(vel) * 30, stretch = Math.min(7, speed * .03), p = Math.max(0, Math.min(1, pos));
+      knob.setAttribute('cx', 17 + pos * 30);
+      knob.setAttribute('rx', 13 + stretch);
+      knob.setAttribute('ry', 13 - stretch * .3);
+      knob.style.fill = `color-mix(in srgb, var(--bg) ${p * 100}%, var(--mute))`;
+      fill.style.opacity = p;
+      blur.setAttribute('stdDeviation', `${Math.min(6, speed * .025)} 0`);
+      if (speed > 4) knob.setAttribute('filter', 'url(#lkBlur)'); else knob.removeAttribute('filter');
+    };
+    cancelAnimationFrame(raf);
+    if (shown === undefined || matchMedia('(prefers-reduced-motion: reduce)').matches) { shown = on; pos = to; vel = 0; return draw(); }
+    shown = on;
+    let before = performance.now();
+    const step = (now) => {
+      const dt = Math.max(0, Math.min(.032, (now - before) / 1000)); before = now;
+      vel += (260 * (to - pos) - 24 * vel) * dt;
+      pos += vel * dt;
+      if (Math.abs(to - pos) < .002 && Math.abs(vel) < .03) { pos = to; vel = 0; return draw(); }
+      draw();
+      if (knob.isConnected) raf = requestAnimationFrame(step);
+    };
+    draw();
+    if (pos !== to || vel) raf = requestAnimationFrame(step);
+  }
+
   function panel() {
     const h = H(), host = h.role === 'host';
     let el = document.getElementById('lkSec');
@@ -26,7 +70,7 @@
     const sel = (id, list, v) => `<select id="${id}">` + list.map(([k, n]) => `<option value="${k}"${k == v ? ' selected' : ''}>${n}</option>`).join('') + '</select>';
     const row = (label, x) => `<div class="rw"><span>${label}</span>${x}</div>`;
     el.innerHTML = '<div class="sec">Hosting</div>' +
-      row('Enable hosting', `<input type="checkbox" id="lkOn"${h.on ? ' checked' : ''}>`) +
+      row('Enable hosting', toggle(h.on)) +
       row('This device', sel('lkRole', [['host', 'HOST'], ['cam', 'CAM']], h.role)) +
       row('Offline mode', `<input type="checkbox" id="lkNet"${h.offline ? ' checked' : ''}>`) +
       row('Status', '<b id="lkS"></b>') +
@@ -38,11 +82,17 @@
           '<p class="hint">The printer and its settings are under Settings > Print.</p>' +
           '<p class="hint">Photos from CAM are in the Event gallery, under events ending in " - Hosting".</p>'
         : h.offline ? '' : row('Type code', `<input id="lkCode" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="TYPE CODE"><button class="btn sm pri" id="lkJoin">Join</button>`));
+    const changed = shown !== undefined && shown !== h.on;
+    slide(el, h.on);
     /* Hosting off: everything under "Enable hosting" is grayed out and cannot be clicked. */
     if (!h.on) el.querySelectorAll('.rw, .hint').forEach((r, i) => {
       if (!i) return;
       r.style.opacity = '.4';
       r.querySelectorAll('select, input, button').forEach((x) => (x.disabled = true));
+    });
+    /* The rows below fade smoothly when the switch changes. */
+    if (changed) el.querySelectorAll('.rw, .hint').forEach((r, i) => {
+      if (i) r.animate([{ opacity: h.on ? .4 : 1 }, { opacity: r.style.opacity || 1 }], { duration: 380, easing: 'ease' });
     });
     say(status);
     const on = (id, ev, fn) => { const x = el.querySelector('#' + id); if (x) x[ev] = fn; };
