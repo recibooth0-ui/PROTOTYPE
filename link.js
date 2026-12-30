@@ -4,7 +4,7 @@
   /* Saved with the app's other settings. */
   const H = () => cfg.hosting || (cfg.hosting = { on: false, role: 'host', code: '' });
 
-  let peer, conn, last, retry, queue = Promise.resolve(), status = 'Naka-off', draft = '';
+  let peer, conn, last, retry, queue = Promise.resolve(), status = 'Off', draft = '';
   const waiting = new Map(), printed = new Set();
 
   const say = (t) => { status = t; const s = document.getElementById('lkS'); if (s) s.textContent = t; };
@@ -27,16 +27,16 @@
     const row = (label, x) => `<div class="rw"><span>${label}</span>${x}</div>`;
     el.innerHTML = '<div class="sec">Hosting</div>' +
       row('Enable hosting', `<input type="checkbox" id="lkOn"${h.on ? ' checked' : ''}>`) +
-      row('Device na ito', sel('lkRole', [['host', 'HOST'], ['cam', 'CAM']], h.role)) +
+      row('This device', sel('lkRole', [['host', 'HOST'], ['cam', 'CAM']], h.role)) +
       row('Offline mode', `<input type="checkbox" id="lkNet"${h.offline ? ' checked' : ''}>`) +
       row('Status', '<b id="lkS"></b>') +
-      `<div class="rw"${h.offline ? '' : ' style="opacity:.4"'}><span>Parehong Wi-Fi o hotspot</span><button class="btn sm pri" id="lkQr"${h.offline ? '' : ' disabled'}>Ikonekta via QR</button></div>` +
+      `<div class="rw"${h.offline ? '' : ' style="opacity:.4"'}><span>Same Wi-Fi or hotspot</span><button class="btn sm pri" id="lkQr"${h.offline ? '' : ' disabled'}>Connect via QR</button></div>` +
       (host
         ? (h.offline ? '' : row('Code', `<b>${h.code || '-'}</b>`)) +
-          (route() === 'spp' ? row('Printer (SPP)', '<button class="btn sm" id="lkPort">Piliin ang printer</button>') : '') +
-          row('Huling natanggap', '<button class="btn sm" id="lkAgain">I-print ulit</button>') +
-          '<p class="hint">Ang gagamiting printer at ang settings nito ay nasa Settings > Print.</p>' +
-          '<p class="hint">Ang galing sa CAM ay nasa Event gallery, sa event na may dulong " - Hosting".</p>'
+          (route() === 'spp' ? row('Printer (SPP)', '<button class="btn sm" id="lkPort">Choose printer</button>') : '') +
+          row('Last received', '<button class="btn sm" id="lkAgain">Print again</button>') +
+          '<p class="hint">The printer and its settings are under Settings > Print.</p>' +
+          '<p class="hint">Photos from CAM are in the Event gallery, under events ending in " - Hosting".</p>'
         : h.offline ? '' : row('Type code', `<input id="lkCode" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="TYPE CODE"><button class="btn sm pri" id="lkJoin">Join</button>`));
     /* Hosting off: everything under "Enable hosting" is grayed out and cannot be clicked. */
     if (!h.on) el.querySelectorAll('.rw, .hint').forEach((r, i) => {
@@ -51,10 +51,10 @@
     on('lkNet', 'onchange', (e) => apply({ offline: e.target.checked }));
     on('lkQr', 'onclick', () => pairQr().catch((e) => note(e.message)));
     on('lkPort', 'onclick', pickPort);
-    on('lkAgain', 'onclick', () => (last ? print(last).catch((e) => note(e.message)) : note('Wala pang natanggap')));
+    on('lkAgain', 'onclick', () => (last ? print(last).catch((e) => note(e.message)) : note('Nothing received yet')));
     const box = el.querySelector('#lkCode');
     if (box) { box.value = draft || h.code; box.oninput = () => { draft = box.value.toUpperCase().trim(); box.value = draft; }; }
-    on('lkJoin', 'onclick', () => { const c = box.value.trim(); if (c.length !== 8) return note('8 characters ang code'); apply({ code: c }); });
+    on('lkJoin', 'onclick', () => { const c = box.value.trim(); if (c.length !== 8) return note('The code is 8 characters'); apply({ code: c }); });
   }
 
   function apply(change) {
@@ -70,12 +70,12 @@
     pc?.close(); pc = null;
     const old = peer; peer = conn = null; old?.destroy();
     const h = H(), host = h.role === 'host';
-    if (!h.on) return say('Naka-off');
-    if (h.offline) return say('Offline: i-tap ang "Ikonekta via QR"');
-    if (!host && !h.code) return say('I-type ang code ng HOST');
-    if (!window.Peer) return say('Walang internet: hindi na-load ang PeerJS');
+    if (!h.on) return say('Off');
+    if (h.offline) return say('Offline: tap "Connect via QR"');
+    if (!host && !h.code) return say('Type the HOST code');
+    if (!window.Peer) return say('No internet: PeerJS did not load');
     peer = host ? new Peer(PRE + h.code) : new Peer();
-    say(host ? 'Naghihintay sa iPad…' : 'Kumokonekta sa HOST…');
+    say(host ? 'Waiting for iPad…' : 'Connecting to HOST…');
     peer.on('open', () => { if (!host) wire(peer.connect(PRE + h.code, { reliable: true })); });
     peer.on('connection', wire);
     peer.on('disconnected', () => setTimeout(() => !peer.destroyed && peer.reconnect(), 2000));
@@ -100,7 +100,7 @@
           while (dc.bufferedAmount > 1e6) await new Promise((r) => setTimeout(r, 20));
           dc.send(m.buf.slice(i, i + PART));
         }
-      }).catch((e) => note('Hindi naipadala: ' + e.message));
+      }).catch((e) => note('Could not send: ' + e.message));
     };
     dc.binaryType = 'arraybuffer';
     dc.onopen = () => on.open?.();
@@ -129,7 +129,7 @@
   function box() {
     const d = document.createElement('dialog');
     d.style.cssText = 'background:#fff;color:#000;text-align:center;border:0;border-radius:12px;padding:16px;width:min(92vw,520px)';
-    d.innerHTML = '<p></p><div></div><button class="btn sm pri" data-a="next"></button> <button class="btn sm" data-a="flip">Lipat camera</button> <button class="btn sm" data-a="no">Cancel</button>';
+    d.innerHTML = '<p></p><div></div><button class="btn sm pri" data-a="next"></button> <button class="btn sm" data-a="flip">Switch camera</button> <button class="btn sm" data-a="no">Cancel</button>';
     document.body.appendChild(d); d.showModal();
     return d;
   }
@@ -146,7 +146,7 @@
     area.innerHTML = q.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
     return new Promise((res, rej) => {
       d.querySelector('[data-a=next]').onclick = res;
-      d.querySelector('[data-a=no]').onclick = d.oncancel = () => rej(new Error('Kinansela'));
+      d.querySelector('[data-a=no]').onclick = d.oncancel = () => rej(new Error('Cancelled'));
       d.done = res; /* lets a successful connection close this screen */
     });
   }
@@ -174,13 +174,13 @@
         };
         timer = setInterval(read, 200);
         d.querySelector('[data-a=flip]').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; open().then(() => (timer = setInterval(read, 200)), rej); };
-        d.querySelector('[data-a=no]').onclick = d.oncancel = () => rej(new Error('Kinansela'));
+        d.querySelector('[data-a=no]').onclick = d.oncancel = () => rej(new Error('Cancelled'));
       });
     } finally { stop(); }
   }
 
   async function pairQr() {
-    if (!window.qrcode || !window.jsQR) throw new Error('Hindi pa na-load ang QR tools. Buksan muna ang app habang may internet.');
+    if (!window.qrcode || !window.jsQR) throw new Error('QR tools are not loaded yet. Open the app once with internet first.');
     const host = H().role === 'host';
     pc?.close(); conn = null;
     const p = (pc = new RTCPeerConnection({ iceServers: [] })), d = box();
@@ -190,19 +190,19 @@
       wire(c);
       dc.addEventListener('open', () => { linked = true; d.done?.(); d.close(); d.remove(); });
     };
-    p.onconnectionstatechange = () => { if (p === pc && p.connectionState === 'failed') { conn = null; note('Hindi makakonekta. Parehong Wi-Fi ba?'); p.close(); } };
+    p.onconnectionstatechange = () => { if (p === pc && p.connectionState === 'failed') { conn = null; note('Cannot connect. Are both on the same Wi-Fi?'); p.close(); } };
     try {
       if (host) {
         hook(p.createDataChannel('strip'));
         await p.setLocalDescription(await p.createOffer()); await gathered(p);
-        await showQr(d, pack(p.localDescription), '1. I-scan ito sa CAM, tapos i-tap ang Next.', 'Next');
-        if (!linked) await p.setRemoteDescription(await scanQr(d, 'A', '2. Itapat sa QR na nasa CAM.'));
-        say('Kumokonekta…');
+        await showQr(d, pack(p.localDescription), '1. Scan this with the CAM, then tap Next.', 'Next');
+        if (!linked) await p.setRemoteDescription(await scanQr(d, 'A', '2. Point at the QR on the CAM.'));
+        say('Connecting…');
       } else {
         p.ondatachannel = (e) => hook(e.channel);
-        await p.setRemoteDescription(await scanQr(d, 'O', '1. Itapat sa QR na nasa HOST.'));
+        await p.setRemoteDescription(await scanQr(d, 'O', '1. Point at the QR on the HOST.'));
         await p.setLocalDescription(await p.createAnswer()); await gathered(p);
-        await showQr(d, pack(p.localDescription), '2. Ipa-scan ito sa HOST. Kusa itong magsasara kapag connected.');
+        await showQr(d, pack(p.localDescription), '2. Let the HOST scan this. It closes by itself once connected.');
       }
     } catch (e) {
       if (!linked) { p.close(); throw e; }
@@ -218,7 +218,7 @@
       if (H().role === 'host' && m.type === 'strip') queue = queue.then(() => receive(c, m));
       if (H().role === 'cam' && (m.type === 'result' || m.type === 'progress')) waiting.get(m.id)?.(m);
     });
-    c.on('close', () => { if (conn !== c) return; conn = null; note('Naputol ang connection'); if (H().role === 'cam') retry = setTimeout(start, 2000); });
+    c.on('close', () => { if (conn !== c) return; conn = null; note('Connection lost'); if (H().role === 'cam') retry = setTimeout(start, 2000); });
   }
 
   /* HOST: save into the app's own gallery database first, then print. */
@@ -249,7 +249,7 @@
   }
 
   async function pickPort() {
-    try { await window.pbSpp.connect(true); say('Konektado ang printer'); } catch (e) { say(e.message); }
+    try { await window.pbSpp.connect(true); say('Printer connected'); } catch (e) { say(e.message); }
   }
 
   let printing = Promise.resolve();
@@ -264,7 +264,7 @@
     const via = route();
     if (via === 'windows') return printWindows(blob, onProgress);
     const img = await createImageBitmap(blob);
-    say('Nagpi-print…');
+    say('Printing…');
     /* Heartbeat so the CAM does not time out during a long strip. */
     const beat = setInterval(() => onProgress(50), 10000);
     try {
@@ -275,7 +275,7 @@
       }
     } finally { clearInterval(beat); }
     onProgress(100);
-    say('Naipadala na sa printer ✓');
+    say('Sent to the printer ✓');
   }
 
   async function printWindows(blob, onProgress) {
@@ -288,23 +288,23 @@
     const mm = pbThermal();
     let paper = {};
     if (!mm) { const P = pbSheet(src, pbDpi(src.width, src.height)); src = P.cv; paper = { paper: P.key, paperWidthIn: P.pw, paperHeightIn: P.ph }; }
-    say('Nagpi-print sa ' + name + '…');
+    say('Printing on ' + name + '…');
     const r = await window.pbPrint.print({ printer: name, data: src.toDataURL('image/png'), w: src.width, h: src.height, copies: 1, bleed: true, thermalMm: mm, thermalDarkness: cfg.thermalDensity || 'normal', ...paper });
-    if (!r?.ok) throw new Error(r?.error || 'Hindi tinanggap ng printer.');
+    if (!r?.ok) throw new Error(r?.error || 'The printer did not accept the job.');
     onProgress(100);
-    say('Tapos na ang pag-print ✓');
+    say('Printing finished ✓');
   }
 
   /* iPad: send the finished strip and wait for the laptop's answer. */
   async function send(canvas, sid, { job, event, onProgress } = {}) {
-    if (!conn || !conn.open) throw new Error('Hindi connected ang HOST.');
+    if (!conn || !conn.open) throw new Error('The HOST is not connected.');
     const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
     /* id = one print job; sid = the session, so a reprint does not make a second gallery entry on the HOST. */
     const id = String(job || sid), buf = await blob.arrayBuffer();
     event = (event || cfg.event || '').trim() || 'General';
     const res = await new Promise((resolve, reject) => {
       let timer;
-      const arm = () => { clearTimeout(timer); timer = setTimeout(() => { waiting.delete(id); reject(Object.assign(new Error('Walang sagot ang HOST. Tingnan ang printer.'), { uncertain: true })); }, 90000); };
+      const arm = () => { clearTimeout(timer); timer = setTimeout(() => { waiting.delete(id); reject(Object.assign(new Error('No reply from the HOST. Check the printer.'), { uncertain: true })); }, 90000); };
       arm();
       waiting.set(id, (m) => {
         if (m.type === 'progress') { arm(); onProgress?.(m.p); const el = document.getElementById('pbProg'); if (el) el.textContent = 'Printing ' + m.p + '%'; return; }
@@ -317,7 +317,7 @@
   /* iPad Event gallery: on CAM, Print goes to the HOST instead of a printer on the iPad. */
   let openId = null, sending = false;
   async function galleryPrint() {
-    if (sending) return toast('Nagpapadala pa. Sandali lang.');
+    if (sending) return toast('Still sending. Please wait.');
     const btn = document.getElementById('gPrint'), label = btn.textContent;
     const copies = parseInt(document.getElementById('gCp').textContent, 10) || 1;
     const id = openId;
@@ -325,7 +325,7 @@
     try {
       const session = (await PB.list()).find((r) => r.id == id);
       const final = (await PB.blobs(id)).filter((b) => b.kind === 'final').sort((a, b) => b.t - a.t)[0];
-      if (!final) throw new Error('Walang final strip ang session na ito.');
+      if (!final) throw new Error('This session has no final strip.');
       const img = await createImageBitmap(final.blob);
       /* A narrow strip is printed two side by side, same as the normal gallery print. */
       const up = img.width < 700 && img.height > img.width * 2 ? 2 : 1;
@@ -336,9 +336,9 @@
         btn.textContent = head + 'Sending…';
         await send(cv, id, { job: `${id}-${Date.now()}-${n}`, event: session?.event, onProgress: (p) => (btn.textContent = `${head}${p}%`) });
       }
-      toast('Na-print na sa HOST ✓');
+      toast('Printed on the HOST ✓');
     } catch (e) {
-      toast(e.uncertain ? 'Tingnan muna ang printer bago ulitin. ' + e.message : e.message);
+      toast(e.uncertain ? 'Check the printer before trying again. ' + e.message : e.message);
     } finally {
       sending = false; btn.disabled = false; btn.textContent = label;
     }
