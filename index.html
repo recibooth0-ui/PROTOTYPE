@@ -4448,14 +4448,15 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
     const slow = cfg.blePrintSpeed === "slow";
     for (let i = 0, n = 0; i < data.length; n++) {
       const part = data.slice(i, i + chunk);
-      try { await write(part, chunk === 20 || slow || i + part.length >= data.length); }
+      /* Confirm every chunk: unconfirmed writes sent back to back overflow the printer and bytes are lost. */
+      try { await write(part, true); }
       catch (e) {
         /* Only the very first write may be retried smaller: nothing has reached the printer yet. */
         if (i === 0 && chunk > 20 && ready()) { chunk = chunk > 100 ? 100 : 20; n--; continue; }
         throw e;
       }
       i += part.length;
-      if (!session.writer.properties.write) await sleep(20);
+      if (!session.writer.properties.write) await sleep(slow ? 40 : 20);
       if (onSent) onSent(i, data.length);
     }
   }
