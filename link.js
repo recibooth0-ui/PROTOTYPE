@@ -1,14 +1,20 @@
-/* Laptop (host + printer) <-> iPad (screen + camera). WebRTC via PeerJS; printing via Web Serial (SPP). */
+/* HOST (any device + printer) <-> CAM (screen + camera). WebRTC via PeerJS; printing via Web Serial (SPP). */
 (() => {
   const PRE = 'recibooth-';
   /* Saved with the app's other settings. */
   const H = () => cfg.hosting || (cfg.hosting = { on: false, role: 'host', code: '' });
 
-  let peer, conn, port, last, retry, queue = Promise.resolve(), status = 'Naka-off', draft = '';
+  let peer, conn, last, retry, queue = Promise.resolve(), status = 'Naka-off', draft = '';
   const waiting = new Map(), printed = new Set();
 
   const say = (t) => { status = t; const s = document.getElementById('lkS'); if (s) s.textContent = t; };
   const note = (t) => { say(t); toast(t); };
+
+  /* The HOST prints with whatever is chosen in Settings > Print, on any device. */
+  const route = () => {
+    if (cfg.printerMode === 'portable') return cfg.portableLink === 'spp' ? 'spp' : 'ble';
+    return window.pbPrint?.print && cfg.printerName ? 'windows' : 'spp';
+  };
 
   function panel() {
     const h = H(), host = h.role === 'host';
@@ -25,10 +31,9 @@
       row('Status', '<b id="lkS"></b>') +
       (host
         ? row('Code', `<b>${h.code || '-'}</b>`) +
-          row('Printer (SPP)', '<button class="btn sm" id="lkPort">Piliin ang printer</button>') +
-          row('Bilis ng pag-send (SPP)', sel('lkSp', [['fast', 'Mabilis'], ['normal', 'Normal'], ['slow', 'Mabagal']], h.speed || 'normal')) +
+          (route() === 'spp' ? row('Printer (SPP)', '<button class="btn sm" id="lkPort">Piliin ang printer</button>') : '') +
           row('Huling natanggap', '<button class="btn sm" id="lkAgain">I-print ulit</button>') +
-          '<p class="hint">Ang laki ng papel at darkness ay galing sa settings ng Windows printer. Kung walang piniling SPP port, ang Windows printer ang magpi-print.</p>' +
+          '<p class="hint">Ang gagamiting printer at ang settings nito ay nasa Settings > Print.</p>' +
           '<p class="hint">Ang galing sa CAM ay nasa Event gallery, sa event na may dulong " - Hosting".</p>'
         : row('Type code', `<input id="lkCode" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="TYPE CODE"><button class="btn sm pri" id="lkJoin">Join</button>`));
     /* Hosting off: everything under "Enable hosting" is grayed out and cannot be clicked. */
@@ -42,7 +47,6 @@
     on('lkOn', 'onchange', (e) => apply({ on: e.target.checked }));
     on('lkRole', 'onchange', (e) => apply({ role: e.target.value, code: '' }));
     on('lkPort', 'onclick', pickPort);
-    on('lkSp', 'onchange', (e) => { H().speed = e.target.value; save(); });
     on('lkAgain', 'onclick', () => (last ? print(last).catch((e) => note(e.message)) : note('Wala pang natanggap')));
     const box = el.querySelector('#lkCode');
     if (box) { box.value = draft || h.code; box.oninput = () => { draft = box.value.toUpperCase().trim(); box.value = draft; }; }
@@ -82,7 +86,7 @@
     c.on('close', () => { if (conn !== c) return; conn = null; note('Naputol ang connection'); if (H().role === 'cam') retry = setTimeout(start, 2000); });
   }
 
-  /* Laptop: save into the app's own gallery database first, then print. */
+  /* HOST: save into the app's own gallery database first, then print. */
   function store(id, blob, event) {
     return new Promise((res, rej) => {
       const r = indexedDB.open('pbdata', 1);
@@ -110,37 +114,9 @@
   }
 
   async function pickPort() {
-    if (!navigator.serial) return say('Gamitin ang Chrome o Edge sa HOST');
-    try { port = await navigator.serial.requestPort(); say('Napili na ang printer'); } catch (e) { say('Walang napiling port'); }
+    try { await window.pbSpp.connect(true); say('Konektado ang printer'); } catch (e) { say(e.message); }
   }
 
-  /* Same paper size as the Windows printer settings. */
-  const dotsWide = () => ((window.pbThermal?.() || +cfg.thermalSize) === 80 ? 576 : 384);
-
-  async function escpos(blob) {
-    const img = await createImageBitmap(blob), dots = dotsWide();
-    const w = dots - 16, h = Math.round(w * img.height / img.width);
-    const cv = document.createElement('canvas'); cv.width = dots; cv.height = h;
-    const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, dots, h); x.drawImage(img, 8, 0, w, h);
-    const d = x.getImageData(0, 0, dots, h).data, g = new Float32Array(dots * h);
-    for (let p = 0; p < g.length; p++) g[p] = 255 * Math.pow((d[p * 4] * .299 + d[p * 4 + 1] * .587 + d[p * 4 + 2] * .114) / 255, cfg.thermalDensity === 'light' ? .35 : cfg.thermalDensity === 'dark' ? .65 : .45);
-    const rb = dots / 8, bits = new Uint8Array(rb * h);
-    for (let y = 0; y < h; y++) for (let i = 0; i < dots; i++) {
-      const p = y * dots + i, ink = g[p] < 128, e = g[p] - (ink ? 0 : 255);
-      if (ink) bits[y * rb + (i >> 3)] |= 128 >> (i & 7);
-      if (i + 1 < dots) g[p + 1] += e * 7 / 16;
-      if (y + 1 < h) { if (i) g[p + dots - 1] += e * 3 / 16; g[p + dots] += e * 5 / 16; if (i + 1 < dots) g[p + dots + 1] += e / 16; }
-    }
-    const parts = [new Uint8Array([27, 64])];
-    for (let y = 0; y < h; y += 256) {
-      const n = Math.min(256, h - y);
-      parts.push(new Uint8Array([29, 118, 48, 0, rb, 0, n & 255, n >> 8]), bits.subarray(y * rb, (y + n) * rb));
-    }
-    parts.push(new Uint8Array(cfg.bleCut === false ? [27, 100, 4] : [29, 86, 66, 0]));
-    return new Uint8Array(await new Blob(parts).arrayBuffer());
-  }
-
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let printing = Promise.resolve();
   /* One job at a time. */
   const print = (blob, onProgress) => {
@@ -150,39 +126,21 @@
   };
 
   async function printNow(blob, onProgress = () => {}) {
-    port = port || (await navigator.serial?.getPorts())?.[0];
-    /* No SPP port chosen: use the printer selected under Windows printer. */
-    if (!port && window.pbPrint?.print && cfg.printerName) return printWindows(blob, onProgress);
-    if (!navigator.serial) throw new Error('Gamitin ang Chrome o Edge sa HOST.');
-    if (!port) throw new Error('Walang printer. Piliin muna ang SPP port sa HOST.');
-    const data = await escpos(blob);
+    const via = route();
+    if (via === 'windows') return printWindows(blob, onProgress);
+    const img = await createImageBitmap(blob);
     say('Nagpi-print…');
-    /* The port stays open between jobs: closing it right after writing cuts off the end of the strip. */
-    if (!port.writable) await port.open({ baudRate: 115200, bufferSize: 4096 });
-    const writer = port.writable.getWriter();
-    const gap = { fast: 20, normal: 45, slow: 90 }[H().speed || 'normal'];
-    const dots = dotsWide();
-    let started = false;
-    const t0 = Date.now();
+    /* Heartbeat so the CAM does not time out during a long strip. */
+    const beat = setInterval(() => onProgress(50), 10000);
     try {
-      for (let i = 0; i < data.length; i += 512) {
-        started = true;
-        await writer.write(data.slice(i, i + 512));
-        await sleep(gap); /* lets the printer's small buffer empty */
-        if (i % 4096 === 0) onProgress(Math.floor((i * 90) / data.length));
+      if (via === 'spp') await window.pbSpp.printImage(img);
+      else {
+        const driver = window.pbGenericBle?.ready() ? window.pbGenericBle : window.pbBlePrinter;
+        await driver.printImage(img, cfg.blePrintQuality || 'graphics', cfg.blePaperType || 'continuous', cfg.blePrintDensity || 'normal');
       }
-      /* Wait for the paper to finish: about 240 dot rows per second, plus a margin. */
-      const printMs = (data.length / (dots / 8) / 240) * 1000;
-      await sleep(Math.max(0, printMs - (Date.now() - t0)) + 3000);
-      onProgress(100);
-      writer.releaseLock();
-      say('Tapos na ang pag-print ✓');
-    } catch (e) {
-      writer.releaseLock();
-      await port.close().catch(() => {});
-      e.uncertain = started;
-      throw e;
-    }
+    } finally { clearInterval(beat); }
+    onProgress(100);
+    say('Naipadala na sa printer ✓');
   }
 
   async function printWindows(blob, onProgress) {

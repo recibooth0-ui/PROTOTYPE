@@ -2171,6 +2171,7 @@ function pbSilent(src,P,n,raw){if(cfg.printerMode==='portable'||!(window.pbPrint
   toast('Sent to the printer.')}catch(e){console.warn(e);toast(String(e.message||e))}finally{pbSilentBusy=false}})();return true}
 function prt(){const L=LAY[cfg.layout]||{},pv=$('#prev');let src=pv;
  if(L.up==2){src=document.createElement('canvas');src.width=pv.width*2;src.height=pv.height;const x=src.getContext('2d');x.drawImage(pv,0,0);x.drawImage(pv,pv.width,0)}
+ if(cfg.printerMode==='portable'){KD.galleryPortablePrint(src);return}
  const P=pbSheet(src,pbDpi(pv.width,pv.height));if(pbSilent(P.cv,P,1,pv))return;pbPageCss(P);
  const im=$('#pimg');im.src=P.cv.toDataURL('image/png');(im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(()=>setTimeout(()=>window.print(),120))}
 
@@ -3824,6 +3825,7 @@ async function printJob(){
  if(L.up==2){src=document.createElement('canvas');src.width=pv.width*2;src.height=pv.height;const x=src.getContext('2d');x.drawImage(pv,0,0);x.drawImage(pv,pv.width,0)}
  if(window.pbLink&&pbLink.isCam()){show(SPIN+'<h2>Sending to the HOST…</h2><p>Keep the HOST screen open.</p><p id="pbProg"></p>');await pbLink.send(src,S.sid||S.t||Date.now());return}
   const portable=cfg.printerMode==='portable',P=portable?null:pbSheet(src,pbDpi(pv.width,pv.height));if(P)src=P.cv; /* roll paper: send the whole strip, any length */
+ if(portable&&cfg.portableLink==='spp'){show(SPIN+'<h2>Sending to the SPP printer…</h2><p>Keep the printer powered on.</p><p id="pbProg"></p>');await pbSpp.printImage(src);return}
  if(portable){
   if(!window.pbBlePrinter||!window.pbBlePrinter.printImage)throw new Error('Portable printer driver is not loaded. Restart the updated ReciBooth app.');
   if(!(window.pbGenericBle&&window.pbGenericBle.ready())&&(!window.pbBlePrinterConnection||!window.pbBlePrinterConnection.server.connected))throw new Error((window.pbGenericBle&&window.pbGenericBle.blockedReason())||'MXW01 is not connected. Open Settings > Print and use Connect / Switch device.');
@@ -3852,6 +3854,7 @@ async function emailStep(){if(S.email)return;const secs=Math.max(10,cfg.mailSecs
 async function galleryPortablePrint(image){
  if(busy){toast('A print job is already running.');return false}busy=1;
  try{
+  if(cfg.portableLink==='spp'){show(SPIN+'<h2>Sending to the SPP printer…</h2><p>One copy · keep the printer powered on.</p><p id="pbProg"></p>');await pbSpp.printImage(image);show('<div class="kdi">&#10003;</div><h2>Sent to the printer</h2>');await SP(1200);return true}
   if(!window.pbBlePrinter||!window.pbBlePrinter.printImage)throw new Error('Portable printer driver is not loaded. Restart the updated ReciBooth app.');
   if(!(window.pbGenericBle&&window.pbGenericBle.ready())&&(!window.pbBlePrinterConnection||!window.pbBlePrinterConnection.server.connected))throw new Error((window.pbGenericBle&&window.pbGenericBle.blockedReason())||'MXW01 is not connected. Open Settings > Print and use Connect / Switch device.');
   show(SPIN+'<h2>Sending to '+E(window.pbGenericBle.ready()?'ESC/POS printer':cfg.blePrinterName||'MXW01')+'…</h2><p>One copy · keep the printer powered on.</p><p id="pbProg"></p>');
@@ -4518,15 +4521,17 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
       if (true) { /* buffer mode forced; to stream again, use: cfg.bleStore === "store" */
         /* Store each block (GS ( L fn 112), then print it (fn 50). Blocks end on a white row where possible, so a wait does not show. */
         const blank = (y) => bits.subarray(y * rowBytes, (y + 1) * rowBytes).every((b) => !b);
+        /* "whole": GS 8 L has a 4-byte length, so up to 2303 rows are stored before a single print command. */
+        const whole = cfg.bleStore === "whole", step = whole ? 2303 : 600;
         for (let y = 0; y < height;) {
-          let end = Math.min(height, y + 600);
+          let end = Math.min(height, y + step);
           if (end < height) {
             let cut = end;
             while (cut > y + 1 && !blank(cut - 1)) cut--;
             if (cut > y + 1) end = cut;
           }
           const rows = end - y, w = rowBytes * 8, p = 10 + rows * rowBytes;
-          parts.push(0x1d, 0x28, 0x4c, p & 255, p >> 8, 48, 112, 48, mode ? 2 : 1, mode === 3 ? 2 : 1, 49, w & 255, w >> 8, rows & 255, rows >> 8);
+          parts.push(...(whole ? [0x1d, 0x38, 0x4c, p & 255, (p >> 8) & 255, (p >> 16) & 255, 0] : [0x1d, 0x28, 0x4c, p & 255, p >> 8]), 48, 112, 48, mode ? 2 : 1, mode === 3 ? 2 : 1, 49, w & 255, w >> 8, rows & 255, rows >> 8);
           for (let k = y * rowBytes; k < end * rowBytes; k++) parts.push(bits[k]);
           parts.push(0x1d, 0x28, 0x4c, 2, 0, 48, 50);
           y = end;
@@ -4557,7 +4562,7 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
     });
   }
 
-  window.pbGenericBle = { normalizeUuid, serviceList, discover, begin, clear, inspect, listen, report, blockedReason, printImage, prepareEscpos, setEscpos, canChoose, ready, testPrint, bufferTest };
+  window.pbGenericBle = { raster, normalizeUuid, serviceList, discover, begin, clear, inspect, listen, report, blockedReason, printImage, prepareEscpos, setEscpos, canChoose, ready, testPrint, bufferTest };
 })();
 </script>
 <script id="blePrinterUiJs">
@@ -4655,7 +4660,7 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
     $id("bleDots").value = +cfg.bleDots === 576 ? "576" : "384";
     $id("bleDots").onchange = () => { cfg.bleDots = +$id("bleDots").value; save(); };
     $id("bleChunk").value = [20, 100].includes(+cfg.bleChunk) ? String(cfg.bleChunk) : "180";
-    $id("bleStore").value = "store";
+    $id("bleStore").value = cfg.bleStore === "whole" ? "whole" : "store";
     $id("bleStore").onchange = () => { cfg.bleStore = $id("bleStore").value; save(); };
     $id("bleDetail").value = ["half", "quarter"].includes(cfg.bleDetail) ? cfg.bleDetail : "full";
     $id("bleDetail").onchange = () => { cfg.bleDetail = $id("bleDetail").value; save(); };
@@ -4847,7 +4852,7 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
           '<div class="rw"><span>Printer commands</span><select id="bleLang"><option value="unknown">Not identified</option><option value="escpos">ESC/POS</option></select></div>' +
           '<div class="rw"><span>Paper width</span><select id="bleDots"><option value="384">58 mm (384 dots)</option><option value="576">80 mm (576 dots)</option></select></div>' +
           '<div class="rw"><span>Transfer size</span><select id="bleChunk"><option value="180">180 bytes (fast)</option><option value="100">100 bytes</option><option value="20">20 bytes (safest, very slow)</option></select></div>' +
-          '<div class="rw"><span>Send mode</span><select id="bleStore"><option value="store">Store, then print (forced)</option></select></div>' +
+          '<div class="rw"><span>Send mode</span><select id="bleStore"><option value="store">Store in blocks, then print</option><option value="whole">Store whole image, then print</option></select></div>' +
           '<div class="rw"><span>Print detail</span><select id="bleDetail"><option value="full">Full (slowest)</option><option value="half">Faster (half the data)</option><option value="quarter">Fastest (quarter of the data)</option></select></div>' +
           '<div class="rw"><span>Auto cut</span><input type="checkbox" id="bleCut" aria-label="Auto cut"></div>' +
           '<div class="rw"><button class="btn sm" id="bleTest">Print test line</button><button class="btn sm" id="bleBufTest">Buffered print test</button></div></div>' +
@@ -5022,4 +5027,128 @@ function pbExit(){
 </script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="link.js"></script>
+<script id="sppPrinterJs">
+/* ===== Bluetooth Classic (SPP) printer: driver + Settings > Print section ===== */
+(()=>{
+const A=()=>window.Android&&window.Android.devices?window.Android:null;
+const $id=i=>document.getElementById(i), sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let port=null, linked=false, busy=false, wait=null, note='';
+
+function status(t,ok){note=t;const e=$id('sppStatus');if(e){e.textContent=t;e.style.color=ok===true?'#3aa862':ok===false?'#e5484d':''}}
+const ready=()=>A()?linked:!!(port&&port.writable);
+function refresh(){const c=$id('sppConnect');if(!c)return;c.disabled=busy;$id('sppDisconnect').disabled=busy||!port;$id('sppDisconnect').hidden=!!A();$id('sppTest').disabled=busy}
+
+/* Android APK: the Java bridge answers through these two callbacks */
+window.onStatus=(ok,msg)=>{linked=ok;status(msg,ok);const w=wait;wait=null;if(w)ok?w.res():w.rej(new Error(msg));refresh()};
+window.onProgress=p=>progress(p);
+const native=(run,ms)=>new Promise((res,rej)=>{const t=setTimeout(()=>{wait=null;linked=false;rej(new Error('The printer did not respond.'))},ms);
+  wait={res:()=>{clearTimeout(t);res()},rej:e=>{clearTimeout(t);rej(e)}};run()});
+function progress(p){const e=$id('pbProg');if(e)e.textContent='Sending '+Math.round(p)+'%'}
+
+async function connect(pick){
+  status('Connecting…');
+  if(A()){
+    const addr=cfg.sppAddress;if(!addr)throw new Error('Choose a paired printer first.');
+    await native(()=>A().connect(addr),20000);
+  }else{
+    if(!navigator.serial)throw new Error('This browser has no Web Serial. Use Chrome 138 or newer on Android (or desktop Chrome or Edge) over https.');
+    if(pick){await disconnect();port=await navigator.serial.requestPort()}
+    else if(!port)port=(await navigator.serial.getPorts())[0]||null;
+    if(!port)throw new Error('No printer chosen yet. Open Settings > Print and tap Connect.');
+    if(!port.writable)await port.open({baudRate:115200,bufferSize:16384});
+  }
+  status('Connected',true);
+}
+async function disconnect(){const p=port;port=null;linked=false;try{if(p&&p.writable)await p.close()}catch(e){}status('Not connected')}
+
+async function send(data){
+  if(A()){let s='';for(let i=0;i<data.length;i+=8192)s+=String.fromCharCode(...data.subarray(i,i+8192));
+    try{await native(()=>A().send(btoa(s)),120000)}catch(e){e.uncertain=true;throw e}return}
+  const w=port.writable.getWriter();let started=false;
+  try{for(let i=0;i<data.length;i+=4096){
+      let t;started=true;
+      try{await Promise.race([w.write(data.subarray(i,i+4096)),new Promise((_,r)=>{t=setTimeout(()=>r(new Error('The printer stopped accepting data.')),20000)})])}
+      finally{clearTimeout(t)}
+      progress(Math.min(100,(i+4096)/data.length*100));
+    }
+    w.releaseLock();
+  }catch(e){e.uncertain=started;try{await w.abort()}catch(x){}try{w.releaseLock()}catch(x){}await disconnect();throw e}
+}
+
+/* Uses ReciBooth's dithered raster, so photos look the same as on the BLE route */
+function build(image){
+  const {bits,height,rowBytes}=window.pbGenericBle.raster(image,+cfg.sppDots===576?576:384,cfg.sppDensity||'normal',1,1);
+  const whole=cfg.sppCommand==='whole', store=whole||cfg.sppCommand==='store', step=cfg.sppCommand==='store'?600:2303, out=[0x1b,0x40];
+  const blank=y=>bits.subarray(y*rowBytes,(y+1)*rowBytes).every(b=>!b);
+  for(let y=0,rows;y<height;y+=rows){
+    let end=Math.min(height,y+step);
+    if(store&&end<height){let c=end;while(c>y+1&&!blank(c-1))c--;if(c>y+1)end=c} /* split on a white row so a pause does not show */
+    rows=end-y;
+    if(store){const p=10+rows*rowBytes,w=rowBytes*8;out.push(...(whole?[0x1d,0x38,0x4c,p&255,(p>>8)&255,(p>>16)&255,0]:[0x1d,0x28,0x4c,p&255,p>>8]),48,112,48,1,1,49,w&255,w>>8,rows&255,rows>>8)}
+    else out.push(0x1d,0x76,0x30,0,rowBytes,0,rows&255,rows>>8);
+    for(let i=y*rowBytes;i<(y+rows)*rowBytes;i++)out.push(bits[i]);
+    if(store)out.push(0x1d,0x28,0x4c,2,0,48,50);
+  }
+  out.push(...(cfg.sppCut===false?[0x1b,0x64,4]:[0x1d,0x56,66,0]));
+  return Uint8Array.from(out);
+}
+async function job(make){
+  if(busy)throw new Error('A print job is already running.');
+  busy=true;refresh();
+  try{if(!ready())await connect(false);await send(make());status('Data sent to the printer',true)}
+  catch(e){status(e.message||String(e),false);throw e}
+  finally{busy=false;refresh()}
+}
+const printImage=image=>job(()=>build(image));
+const testPrint=()=>job(()=>Uint8Array.from([0x1b,0x40,...new TextEncoder().encode('ReciBooth SPP test\n'+new Date().toLocaleString('en-US').replace(/[^\x20-\x7e]/g,' ')+'\n'),0x1b,0x64,4,...(cfg.sppCut===false?[]:[0x1d,0x56,66,0])]));
+window.pbSpp={ready,connect,disconnect,printImage,testPrint};
+
+const sel=(id,label,opts)=>'<div class="rw"><span>'+label+'</span><select id="'+id+'" aria-label="'+label+'">'+opts.map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select></div>';
+const html=()=>'<div id="sppPanel">'
+ +'<div class="sec">Bluetooth Classic printer (SPP): connection</div>'
+ +'<div class="rw"><span>Status</span><b id="sppStatus" role="status"></b></div>'
+ +(A()?sel('sppDevice','Paired printer',[]):'')
+ +'<div class="rw"><button class="btn sm pri" id="sppConnect">Connect printer</button><button class="btn sm" id="sppDisconnect">Disconnect</button></div>'
+ +'<p class="hint">Pair the printer in the device’s Bluetooth settings first, then connect here.</p>'
+ +'<div class="sec">Paper</div>'
+ +sel('sppDots','Paper width',[['384','58 mm (384 dots)'],['576','80 mm (576 dots)']])
+ +sel('sppDensity','Print darkness',[['light','Light'],['normal','Normal'],['dark','Dark']])
+ +sel('sppCut','Auto cut',[['on','On'],['off','Off']])
+ +'<div class="sec">Troubleshooting</div>'
+ +sel('sppCommand','Image command',[['raster','Standard (GS v 0)'],['store','Store in blocks, then print (GS ( L)'],['whole','Store whole image, then print (GS 8 L)']])
+ +'<p class="hint">If the photo prints as random characters or not at all, try the other image command.</p>'
+ +'<div class="rw"><button class="btn sm" id="sppTest">Print test line</button></div></div>';
+
+function bind(id,key,def,parse){const e=$id(id);e.value=parse?parse.show(cfg[key]):String(cfg[key]||def);e.onchange=()=>{cfg[key]=parse?parse.read(e.value):e.value;save()}}
+const _s=sbody;
+sbody=function(){
+  _s();
+  const mode=$id('printerMode'),ble=$id('blePrinterPanel');
+  if(!mode||!ble||$id('sppPanel'))return;
+  mode.options[1].textContent='Portable printer (Bluetooth LE)';
+  mode.add(new Option('Receipt printer (Bluetooth Classic, SPP)','spp'));
+  ble.insertAdjacentHTML('afterend',html());
+  const show=()=>{
+    const v=cfg.printerMode!=='portable'?'windows':cfg.portableLink==='spp'?'spp':'portable';
+    mode.value=v;
+    const box=$id('prBox');
+    for(const [el,on] of [[box,v==='windows'],[ble,v==='portable']])if(el){el.hidden=!on;const h=el.previousElementSibling;if(h&&h.classList.contains('sec'))h.hidden=!on}
+    $id('sppPanel').hidden=v!=='spp';
+  };
+  mode.onchange=()=>{const v=mode.value;cfg.printerMode=v==='windows'?'windows':'portable';if(v!=='windows')cfg.portableLink=v==='spp'?'spp':'ble';save();show()};
+  bind('sppDots','sppDots','384');bind('sppDensity','sppDensity','normal');bind('sppCommand','sppCommand','raster');
+  bind('sppCut','sppCut','on',{show:v=>v===false?'off':'on',read:v=>v==='on'});
+  const dev=$id('sppDevice');
+  if(dev){let L=[];try{L=JSON.parse(A().devices())}catch(e){}
+    dev.replaceChildren(...L.map(d=>new Option(d.name,d.address)));
+    if(L.some(d=>d.address===cfg.sppAddress))dev.value=cfg.sppAddress;else if(L[0]){cfg.sppAddress=L[0].address;save()}
+    dev.onchange=()=>{cfg.sppAddress=dev.value;linked=false;save();status('Not connected')}}
+  $id('sppConnect').onclick=async()=>{try{await connect(true)}catch(e){status(e.name==='NotFoundError'?'No printer chosen.':e.message,false)}refresh()};
+  $id('sppDisconnect').onclick=async()=>{await disconnect();refresh()};
+  $id('sppTest').onclick=async()=>{try{await testPrint();toast('Test sent. Check the paper.')}catch(e){toast(e.message||String(e))}};
+  status(ready()?'Connected':note||'Not connected',ready()?true:undefined);
+  refresh();show();
+};
+})();
+</script>
 </body></html>
