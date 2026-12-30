@@ -19,7 +19,9 @@
       "preload.js",
       "mxw01-printer.js",
       "ble-printer-ui.js",
-      "index.html"
+      "index.html",
+      "link.js",
+      "default-layouts.js"
     ],
     "win": {
       "icon": "icon.ico",
