@@ -4519,11 +4519,11 @@ new MutationObserver(chk).observe(f,{attributes:true,attributeFilter:['class']})
       const { bits, height, rowBytes } = raster(image, +cfg.bleDots === 576 ? 576 : 384, darkness, mode ? 2 : 1, mode === 3 ? 2 : 1);
       /* One continuous stream with no pauses between bands. */
       const parts = [0x1b, 0x40];
+      const whole = cfg.bleImageCmd === "whole", step = whole ? 2303 : 600;
       if (cfg.bleImageCmd === "store" || whole) {
         /* Store each block (GS ( L fn 112), then print it (fn 50). Blocks end on a white row where possible, so a wait does not show. */
         const blank = (y) => bits.subarray(y * rowBytes, (y + 1) * rowBytes).every((b) => !b);
         /* "whole": GS 8 L has a 4-byte length, so up to 2303 rows are stored before a single print command. */
-        const whole = cfg.bleImageCmd === "whole", step = whole ? 2303 : 600;
         for (let y = 0; y < height;) {
           let end = Math.min(height, y + step);
           if (end < height) {
