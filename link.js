@@ -28,14 +28,16 @@
     el.innerHTML = '<div class="sec">Hosting</div>' +
       row('Enable hosting', `<input type="checkbox" id="lkOn"${h.on ? ' checked' : ''}>`) +
       row('Device na ito', sel('lkRole', [['host', 'HOST'], ['cam', 'CAM']], h.role)) +
+      row('Offline mode', `<input type="checkbox" id="lkNet"${h.offline ? ' checked' : ''}>`) +
       row('Status', '<b id="lkS"></b>') +
+      `<div class="rw"${h.offline ? '' : ' style="opacity:.4"'}><span>Parehong Wi-Fi o hotspot</span><button class="btn sm pri" id="lkQr"${h.offline ? '' : ' disabled'}>Ikonekta via QR</button></div>` +
       (host
-        ? row('Code', `<b>${h.code || '-'}</b>`) +
+        ? (h.offline ? '' : row('Code', `<b>${h.code || '-'}</b>`)) +
           (route() === 'spp' ? row('Printer (SPP)', '<button class="btn sm" id="lkPort">Piliin ang printer</button>') : '') +
           row('Huling natanggap', '<button class="btn sm" id="lkAgain">I-print ulit</button>') +
           '<p class="hint">Ang gagamiting printer at ang settings nito ay nasa Settings > Print.</p>' +
           '<p class="hint">Ang galing sa CAM ay nasa Event gallery, sa event na may dulong " - Hosting".</p>'
-        : row('Type code', `<input id="lkCode" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="TYPE CODE"><button class="btn sm pri" id="lkJoin">Join</button>`));
+        : h.offline ? '' : row('Type code', `<input id="lkCode" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="TYPE CODE"><button class="btn sm pri" id="lkJoin">Join</button>`));
     /* Hosting off: everything under "Enable hosting" is grayed out and cannot be clicked. */
     if (!h.on) el.querySelectorAll('.rw, .hint').forEach((r, i) => {
       if (!i) return;
@@ -46,6 +48,8 @@
     const on = (id, ev, fn) => { const x = el.querySelector('#' + id); if (x) x[ev] = fn; };
     on('lkOn', 'onchange', (e) => apply({ on: e.target.checked }));
     on('lkRole', 'onchange', (e) => apply({ role: e.target.value, code: '' }));
+    on('lkNet', 'onchange', (e) => apply({ offline: e.target.checked }));
+    on('lkQr', 'onclick', () => pairQr().catch((e) => note(e.message)));
     on('lkPort', 'onclick', pickPort);
     on('lkAgain', 'onclick', () => (last ? print(last).catch((e) => note(e.message)) : note('Wala pang natanggap')));
     const box = el.querySelector('#lkCode');
@@ -63,9 +67,11 @@
 
   function start() {
     clearTimeout(retry);
+    pc?.close(); pc = null;
     const old = peer; peer = conn = null; old?.destroy();
     const h = H(), host = h.role === 'host';
     if (!h.on) return say('Naka-off');
+    if (h.offline) return say('Offline: i-tap ang "Ikonekta via QR"');
     if (!host && !h.code) return say('I-type ang code ng HOST');
     if (!window.Peer) return say('Walang internet: hindi na-load ang PeerJS');
     peer = host ? new Peer(PRE + h.code) : new Peer();
@@ -74,6 +80,135 @@
     peer.on('connection', wire);
     peer.on('disconnected', () => setTimeout(() => !peer.destroyed && peer.reconnect(), 2000));
     peer.on('error', (e) => { say('Connection: ' + e.type); if (e.type !== 'peer-unavailable' && e.type !== 'unavailable-id' && e.type !== 'network') return; clearTimeout(retry); retry = setTimeout(start, 4000); });
+  }
+
+  /* ---- Offline: direct WebRTC on the same network, offer and answer passed as QR codes ---- */
+  const LIBS = ['https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js', 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'];
+  LIBS.forEach((src) => document.head.appendChild(Object.assign(document.createElement('script'), { src })));
+  let pc;
+
+  /* Makes a data channel look like a PeerJS connection, so the rest of this file works unchanged. */
+  function wrap(dc) {
+    const on = {}, PART = 16384;
+    let head = null, parts = [], got = 0, line = Promise.resolve();
+    const c = { get open() { return dc.readyState === 'open'; }, on: (ev, fn) => (on[ev] = fn) };
+    c.send = (m) => {
+      if (!m.buf) return dc.send(JSON.stringify(m));
+      line = line.then(async () => {
+        dc.send(JSON.stringify({ ...m, buf: undefined, size: m.buf.byteLength }));
+        for (let i = 0; i < m.buf.byteLength; i += PART) {
+          while (dc.bufferedAmount > 1e6) await new Promise((r) => setTimeout(r, 20));
+          dc.send(m.buf.slice(i, i + PART));
+        }
+      }).catch((e) => note('Hindi naipadala: ' + e.message));
+    };
+    dc.binaryType = 'arraybuffer';
+    dc.onopen = () => on.open?.();
+    dc.onclose = () => on.close?.();
+    dc.onmessage = async ({ data }) => {
+      if (typeof data === 'string') {
+        const m = JSON.parse(data);
+        if (m.size) { head = m; parts = []; got = 0; } else on.data?.(m);
+      } else if (head) {
+        parts.push(data); got += data.byteLength;
+        if (got >= head.size) { const m = head; head = null; m.buf = await new Blob(parts).arrayBuffer(); on.data?.(m); }
+      }
+    };
+    return c;
+  }
+
+  const gathered = (p) => new Promise((res) => {
+    if (p.iceGatheringState === 'complete') return res();
+    p.addEventListener('icegatheringstatechange', () => p.iceGatheringState === 'complete' && res());
+    setTimeout(res, 3000);
+  });
+
+  /* QR text: "RB1", then O (offer) or A (answer), then the SDP. */
+  const pack = (d) => 'RB1' + (d.type === 'offer' ? 'O' : 'A') + d.sdp;
+
+  function box() {
+    const d = document.createElement('dialog');
+    d.style.cssText = 'background:#fff;color:#000;text-align:center;border:0;border-radius:12px;padding:16px;width:min(92vw,520px)';
+    d.innerHTML = '<p></p><div></div><button class="btn sm pri" data-a="next"></button> <button class="btn sm" data-a="flip">Lipat camera</button> <button class="btn sm" data-a="no">Cancel</button>';
+    document.body.appendChild(d); d.showModal();
+    return d;
+  }
+  const ui = (d, text, next, flip) => {
+    d.querySelector('p').textContent = text;
+    const n = d.querySelector('[data-a=next]'); n.textContent = next || ''; n.hidden = !next;
+    d.querySelector('[data-a=flip]').hidden = !flip;
+    return d.querySelector('div');
+  };
+
+  function showQr(d, text, hint, next) {
+    const q = qrcode(0, 'L'); q.addData(text); q.make();
+    const area = ui(d, hint, next);
+    area.innerHTML = q.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
+    return new Promise((res, rej) => {
+      d.querySelector('[data-a=next]').onclick = res;
+      d.querySelector('[data-a=no]').onclick = d.oncancel = () => rej(new Error('Kinansela'));
+      d.done = res; /* lets a successful connection close this screen */
+    });
+  }
+
+  async function scanQr(d, kind, hint) {
+    const area = ui(d, hint, null, true), v = document.createElement('video'), cv = document.createElement('canvas');
+    v.muted = v.playsInline = true; v.style.cssText = 'width:100%;max-height:60vh';
+    area.replaceChildren(v);
+    let stream, timer, facing = 'environment';
+    const stop = () => { clearInterval(timer); stream?.getTracks().forEach((t) => t.stop()); };
+    const open = async () => {
+      stop();
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 } } });
+      v.srcObject = stream; await v.play();
+    };
+    try {
+      await open();
+      return await new Promise((res, rej) => {
+        const read = () => {
+          if (!v.videoWidth) return;
+          cv.width = v.videoWidth; cv.height = v.videoHeight;
+          const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(v, 0, 0);
+          const hit = jsQR(x.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
+          if (hit?.data.startsWith('RB1' + kind)) { clearInterval(timer); res({ type: kind === 'O' ? 'offer' : 'answer', sdp: hit.data.slice(4) }); }
+        };
+        timer = setInterval(read, 200);
+        d.querySelector('[data-a=flip]').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; open().then(() => (timer = setInterval(read, 200)), rej); };
+        d.querySelector('[data-a=no]').onclick = d.oncancel = () => rej(new Error('Kinansela'));
+      });
+    } finally { stop(); }
+  }
+
+  async function pairQr() {
+    if (!window.qrcode || !window.jsQR) throw new Error('Hindi pa na-load ang QR tools. Buksan muna ang app habang may internet.');
+    const host = H().role === 'host';
+    pc?.close(); conn = null;
+    const p = (pc = new RTCPeerConnection({ iceServers: [] })), d = box();
+    let linked = false;
+    const hook = (dc) => {
+      const c = wrap(dc);
+      wire(c);
+      dc.addEventListener('open', () => { linked = true; d.done?.(); d.close(); d.remove(); });
+    };
+    p.onconnectionstatechange = () => { if (p === pc && p.connectionState === 'failed') { conn = null; note('Hindi makakonekta. Parehong Wi-Fi ba?'); p.close(); } };
+    try {
+      if (host) {
+        hook(p.createDataChannel('strip'));
+        await p.setLocalDescription(await p.createOffer()); await gathered(p);
+        await showQr(d, pack(p.localDescription), '1. I-scan ito sa CAM, tapos i-tap ang Next.', 'Next');
+        if (!linked) await p.setRemoteDescription(await scanQr(d, 'A', '2. Itapat sa QR na nasa CAM.'));
+        say('Kumokonekta…');
+      } else {
+        p.ondatachannel = (e) => hook(e.channel);
+        await p.setRemoteDescription(await scanQr(d, 'O', '1. Itapat sa QR na nasa HOST.'));
+        await p.setLocalDescription(await p.createAnswer()); await gathered(p);
+        await showQr(d, pack(p.localDescription), '2. Ipa-scan ito sa HOST. Kusa itong magsasara kapag connected.');
+      }
+    } catch (e) {
+      if (!linked) { p.close(); throw e; }
+    } finally {
+      if (d.isConnected && (!host || !linked)) { d.close(); d.remove(); }
+    }
   }
 
   function wire(c) {
