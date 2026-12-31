@@ -1725,7 +1725,7 @@ const api={hyd:0,sig:null,_zip:zip,q:Promise.resolve(),
   saveShot(S,i){return api.q=api.q.then(()=>api._shot(S,i)).catch(fail)},
   async _shot(S,i){const p=S.shots&&S.shots[i];if(!p||p.__sv)return;api.persist();const sid=S.sid||(S.sid=uid()),t=S.t||(S.t=Date.now()),blob=await tb(p.raw||p,'image/jpeg',.95),base=sid+':raw:'+i,
    ex=await run('blobs','readonly',b=>b.get(base)),now=Date.now(),id=ex?base+':r'+now:base,x={id,sid,kind:'raw',i,t:now,blob},
-   rec={id:sid,event:S.ev||ev(),t,layout:(LAY[cfg.layout]||{}).n||cfg.layout,lk:cfg.layout,tid:cfg.layout=='tpl'&&typeof TS!='undefined'&&TS.tplId?TS.tplId():'',people:S.people,shots:i+1,status:'raw'};
+   rec={id:sid,event:S.ev||ev(),t,layout:(LAY[cfg.layout]||{}).n||cfg.layout,lk:cfg.layout,tid:cfg.layout=='tpl'&&typeof TS!='undefined'&&TS.tplId?TS.tplId():'',people:S.people,shots:i+1,status:'raw',w:S.wanted||null};
    await run(['sessions','blobs'],'readwrite',(s,b)=>{b.put(x);const g=s.get(sid);g.onsuccess=()=>{const r=g.result;if(r)r.shots=Math.max(r.shots||0,i+1);s.put(r||rec)}});
    p.__sv=1;S.ev=S.ev||rec.event;const d=api.dir({event:S.ev,t,id:sid}),L=[{p:d+'/RAW/photo-'+(i+1)+'.jpg',b:blob,id}];
    if(ex)L.push({p:d+'/RAW/retakes/photo-'+(i+1)+'_'+stamp(ex.t)+'.jpg',b:ex.blob,id:ex.id+'#r'});
@@ -2273,7 +2273,7 @@ const tx=async(m,f)=>{const d=await open();return new Promise((res,rej)=>{const 
 const dbAll=()=>tx('readonly',s=>s.getAll()),dbPut=o=>tx('readwrite',s=>s.put(o)),dbDel=id=>tx('readwrite',s=>s.delete(id));
 const strip=t=>{const u=new Set();t.layers.forEach(l=>{l.a&&u.add(l.a);l.photo&&u.add(l.photo);l.mk&&u.add(l.mk)});for(const k in t.assets)if(!u.has(k))delete t.assets[k];t.t=Date.now();return t};
 const dirty=()=>{HY.commit();if(LM){lmd=true;return}clearTimeout(sv);sv=setTimeout(()=>T&&dbPut(strip(T)).catch(()=>toast('Could not save template')),500)};
-async function ensure(t){for(const[id,b]of Object.entries(t.assets||{}))if(!IM[id])try{IM[id]=await createImageBitmap(b)}catch(e){}}
+async function ensure(t){await window.pbWantedFont;for(const[id,b]of Object.entries(t.assets||{}))if(!IM[id])try{IM[id]=await createImageBitmap(b)}catch(e){}}
 /* renderer: single source of truth for editor, export and kiosk output */
 function path(c,l){const w=l.w,h=l.h;c.beginPath();
  if(l.mask=='circle')c.ellipse(0,0,w/2,h/2,0,0,7);
@@ -2289,7 +2289,7 @@ function slot(c,l,p,n,ui,rf,ins){path(c,l);const MK=l.mask=='image'&&IM[l.mk];
  if(ins){const iw=l.w*.28;refBox(c,ins,l.w/2-iw,-l.h/2,iw,iw*.75)}
  if(MK){c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='destination-in';c.drawImage(MK,0,0,SW,SH);c.globalCompositeOperation='source-over';c0.drawImage(c.canvas,-l.w/2,-l.h/2,l.w,l.h)}else c.restore();c=c0;if(l.bw&&!MK){path(c,l);c.lineWidth=l.bw;c.strokeStyle=l.bc;c.stroke()}}
 function ranks(t){const m=new Map();t.layers.filter(l=>l.type=='slot'&&!l.rep).map((l,i)=>[l,l.ord??i+1,i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).forEach(([l],i)=>m.set(l,i));return m}
-const dynT=l=>{const D=new Date();return l.dyn=='date'?D.toLocaleDateString():l.dyn=='dateLong'?D.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}):l.dyn=='time'?String(D.getHours()).padStart(2,'0')+'.'+String(D.getMinutes()).padStart(2,'0'):l.dyn=='caption'?String(cfg.caption||'').toUpperCase():l.t};
+const dynT=(l,X)=>{const D=new Date();if(l.dyn=='wname')return X&&X.w?X.w.name:l.t;if(l.dyn=='wbounty')return X&&X.w?X.w.bounty:l.t;return l.dyn=='date'?D.toLocaleDateString():l.dyn=='dateLong'?D.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}):l.dyn=='time'?String(D.getHours()).padStart(2,'0')+'.'+String(D.getMinutes()).padStart(2,'0'):l.dyn=='caption'?String(cfg.caption||'').toUpperCase():l.t};
 function tkt(c,l){const w=l.w,h=l.h,n=l.nr??w*.05,b=l.bi??w*.06,a=Math.asin(b/(n+b)),q=Math.sqrt((n+b)*(n+b)-b*b);c.translate(-w/2,-h/2);
  c.beginPath();c.moveTo(n,0);c.lineTo(w-n,0);c.arc(w,0,n,Math.PI,Math.PI/2,true);c.lineTo(w,h);c.lineTo(0,h);c.lineTo(0,n);c.arc(0,0,n,Math.PI/2,0,true);c.closePath();c.fillStyle=l.col;c.fill();
  if(l.bs){c.beginPath();c.moveTo(q,b);c.lineTo(w-q,b);c.arc(w,0,n+b,Math.PI-a,Math.PI/2+a,true);c.lineTo(w-b,h-b);c.lineTo(b,h-b);c.lineTo(b,q);c.arc(0,0,n+b,Math.PI/2-a,a,true);c.closePath();c.lineWidth=l.bs;c.strokeStyle=l.bc||'#000';c.stroke()}}
@@ -2298,7 +2298,7 @@ function draw(c,t,photos,ui,X){const RK=ranks(t);
   if(l.type=='bg'){if(l.grad){const g=c.createLinearGradient(0,0,t.W,t.H);l.grad.forEach((q,i)=>g.addColorStop(i/(l.grad.length-1),q));c.fillStyle=g}else c.fillStyle=l.color;c.fillRect(0,0,t.W,t.H)}
   else{c.translate(l.x+l.w/2,l.y+l.h/2);c.rotate(l.r*Math.PI/180);
    if(l.type=='image'||l.type=='overlay'){const im=IM[l.a];if(im){c.imageSmoothingQuality='high';c.drawImage(im,-l.w/2,-l.h/2,l.w,l.h)}}
-   else if(l.type=='text'){c.fillStyle=l.col;const tx=dynT(l),F=l.ff||FONT,sf=z=>{c.font=l.wt+' '+z+'px '+F;if(l.st)c.fontStretch=l.st};sf(l.fs);c.textAlign='center';c.textBaseline='middle';if(l.mw){const m=c.measureText(tx).width;if(m>l.mw)sf(l.fs*l.mw/m)}c.fillText(tx,0,0)}
+   else if(l.type=='text'){c.fillStyle=l.col;const tx=dynT(l,X),F=l.ff||FONT,sf=z=>{c.font=l.wt+' '+z+'px '+F;if(l.st)c.fontStretch=l.st};sf(l.fs);c.textAlign='center';c.textBaseline='middle';if(l.sq){/* tall narrow poster letters: squeeze first, shrink only for very long text */let z=l.fs,m=c.measureText(tx).width,s=Math.min(l.sq,l.mw/m);if(s<.42){s=.42;z=l.fs*l.mw/(m*s);sf(z)}c.textBaseline='alphabetic';c.scale(s,1);c.fillText(tx,0,z*.33)}else{if(l.mw){const m=c.measureText(tx).width;if(m>l.mw)sf(l.fs*l.mw/m)}c.fillText(tx,0,0)}}
    else if(l.type=='qr'){const u=X&&X.qr;if(u||ui){try{const q=QRX.mk(u||QRX.sample()),z=Math.min(l.w,l.h);QRX.paint(c,q,-z/2,-z/2,z,l.fg||'#000000',l.bgc||'#ffffff',l.tr=='1')}catch(e){console.warn('QR layer',e)}}}
    else if(l.type=='shape'){if(l.kind=='ticket')tkt(c,l);else{path(c,{w:l.w,h:l.h,mask:l.kind=='ellipse'?'circle':'rect'});c.fillStyle=l.col;c.fill()}}
    else slot(c,l,photos&&photos[k],k,ui,rf,ins)}
@@ -2562,17 +2562,17 @@ async function lmSave(asNew){if(!T)return;normOrd(T);if(!nSl(T))return toast('Ad
  delete T.draft;T.kind='layout';try{await dbPut(strip(T))}catch(e){T.draft=true;return toast('Could not save design')}lmd=false;toast('Design saved');renderLm()}
 async function lmBack(force){if(!force&&lmd&&!await ask('Discard unsaved changes?'))return;LM=false;T=null;lmd=false;sel=null;go('menu');if(!force)ADM.go(settings)}
 function addImageSlot(){const ps=T.layers.filter(l=>l.type=='slot'&&!l.rep),rf=ps[ps.length-1],ar=rf?rf.w/rf.h:3/2;let w=T.W*.4,h=w/ar;if(h>T.H*.4){h=T.H*.4;w=h*ar}const n=ps.length+1,l=L('slot',{ord:n,name:'Photo Slot '+n,preset:'Custom',mask:'rect',rad:.15,sides:5,fit:'cover',lk:true,bw:0,bc:'#ffffff',sh:0,photo:null,zoom:1,ox:0,oy:0,w,h});ctr(l);const o=T.W*.03*(ps.length%4);l.x=Math.min(T.W-w,l.x+o);l.y=Math.min(T.H-h,l.y+o);add(l)}
-const {ticketTpl,xmasTpl,layoutsV2}=pbDefaultLayouts(L,fixText); /* default layouts: default-layouts.js */
-const SEED=(async()=>{try{if(!localStorage.getItem('pb_seed_ticket2')){const a=await dbAll(),h=localStorage.getItem('pb_seed_ticket');if(!h||a.some(t=>t.id=='builtin-ticket'))await dbPut(ticketTpl());localStorage.setItem('pb_seed_ticket2','1');localStorage.setItem('pb_seed_ticket','1')}}catch(e){}
- try{if(!localStorage.getItem('pb_seed_xmas1')){const a=await dbAll();if(!a.some(t=>t.id=='builtin-xmas'))await dbPut(await xmasTpl());localStorage.setItem('pb_seed_xmas1','1')}}catch(e){}
+const {layoutsV2}=pbDefaultLayouts(L,fixText); /* default layouts: default-layouts.js */
+const SEED=(async()=>{try{if(!localStorage.getItem('pb_drop_tktxmas')){for(const id of['builtin-ticket','builtin-xmas'])await dbDel(id);localStorage.setItem('pb_drop_tktxmas','1')}}catch(e){console.warn('remove old layouts',e)}
+ try{if(!localStorage.getItem('pb_drop_wanted')){await dbDel('builtin-wanted');localStorage.setItem('pb_drop_wanted','1')}}catch(e){console.warn('remove wanted',e)}
  try{if(!localStorage.getItem('pb_seed_lay2')){const have=new Set((await dbAll()).map(t=>t.id));for(const t of await layoutsV2())if(!have.has(t.id))await dbPut(t);localStorage.setItem('pb_seed_lay2','1')}}catch(e){console.warn('layout seed',e)}
  try{if(!localStorage.getItem('pb_seed_trk2')){const t=(await layoutsV2()).find(x=>x.id=='builtin-track'),a=await dbAll();if(t&&a.some(x=>x.id==t.id))await dbPut(t);localStorage.setItem('pb_seed_trk2','1')}}catch(e){console.warn('track reseed',e)}
  try{if(!localStorage.getItem('pb_seed_outline1')){const W1={'builtin-postcard':5,'builtin-wedding':14,'builtin-track':14,'builtin-tracklist':5};for(const t of await dbAll())if(W1[t.id]){t.layers.forEach(l=>{if(l.type=='slot'){l.bw=W1[t.id];l.bc='#000000'}});await dbPut(t)}localStorage.setItem('pb_seed_outline1','1')}}catch(e){console.warn('outline update',e)}
  try{if(!localStorage.getItem('pb_seed_exbill1')){const a=await dbAll(),L2=await layoutsV2();for(const id of['builtin-exhibit','builtin-bill']){const o=a.find(x=>x.id==id),t=L2.find(x=>x.id==id);if(o&&t){t.t=o.t;await dbPut(t)}}localStorage.setItem('pb_seed_exbill1','1')}}catch(e){console.warn('exhibit/bill update',e)}
  try{if(!localStorage.getItem('pb_seed_exlong1')){const o=(await dbAll()).find(x=>x.id=='builtin-exhibit'),t=(await layoutsV2()).find(x=>x.id=='builtin-exhibit');if(o&&t){t.t=o.t;await dbPut(t)}localStorage.setItem('pb_seed_exlong1','1')}}catch(e){console.warn('exhibit update',e)}
  /* self-heal missing defaults even when one saved layout remains; never replace existing/custom designs */
- try{const a=await dbAll(),have=new Set(a.map(t=>t.id)),ids=['builtin-ticket','builtin-xmas','builtin-receipt','builtin-film','builtin-postcard','builtin-wedding','builtin-track','builtin-tracklist','builtin-exhibit','builtin-news','builtin-bill','builtin-slip'];
-  if(ids.some(id=>!have.has(id)))for(const t of [await ticketTpl(),await xmasTpl(),...await layoutsV2()])if(!have.has(t.id))await dbPut(t)
+ try{const a=await dbAll(),have=new Set(a.map(t=>t.id)),ids=['builtin-receipt','builtin-film','builtin-postcard','builtin-wedding','builtin-track','builtin-tracklist','builtin-exhibit','builtin-news','builtin-bill','builtin-slip','builtin-wanted'];
+  if(ids.some(id=>!have.has(id)))for(const t of await layoutsV2())if(!have.has(t.id))await dbPut(t)
  }catch(e){console.warn('layout reseed',e)}})();
 async function pickCards(){await SEED;const tk=++pcT;let all=[];try{all=(await dbAll()).sort((a,b)=>b.t-a.t)}catch(e){}if(tk!==pcT)return;TL=all;const a=all.filter(t=>nSl(t)>0),box=$('#lcards');if(!box)return;if(!a.length){box.innerHTML=`<button class="btn lc" data-k="strip4" onclick="pickLay('strip4')" aria-label="${LAY.strip4.n}"><canvas></canvas><b>${LAY.strip4.n}</b><span class="hint" style="margin:0">${LAY.strip4.shots} photos</span></button>`;drawLp();return}
  box.querySelectorAll('[data-tid]').forEach(e=>e.remove());box.insertAdjacentHTML('beforeend',a.map(t=>`<button class="btn lc" data-tid="${t.id}" onclick="TS.use('${t.id}')" aria-label="${esc(t.name)}"><canvas></canvas><b>${esc(t.name)}</b><span class="hint" style="margin:0">${nSl(t)} photos</span></button>`).join(''));
@@ -2586,9 +2586,9 @@ api.guide=i=>{const g=$('#cg');if(!g)return;if(cfg.layout!='tpl'||!cur){g.hidden
 const SLC={k:'',v:null};
 api.stripLayout=function(px){if(cfg.layout!='tpl'||!cur)return null;const t=cur,fi=t.layers.findIndex(l=>l.type=='slot'&&l.vis);if(fi<0)return null;
  const need=Object.keys(t.assets||{}).some(a=>!IM[a]);if(need)ensure(t).then(()=>{SLC.k='';try{stripRender()}catch(e){}});
- const key=t.id+':'+t.t+':'+t.W+'x'+t.H+':'+(need?0:1);if(SLC.k==key&&SLC.v)return SLC.v;
+ const wk=S&&S.wanted;const key=JSON.stringify(wk||0)+t.id+':'+t.t+':'+t.W+'x'+t.H+':'+(need?0:1);if(SLC.k==key&&SLC.v)return SLC.v;
  const k=Math.min(1,px/Math.max(t.W,t.H)),cw=Math.max(1,Math.round(t.W*k)),ch=Math.max(1,Math.round(t.H*k)),RK=ranks(t);
- const mk=sel=>{const cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const x=cv.getContext('2d');x.scale(cw/t.W,ch/t.H);let n=0;try{draw(x,Object.assign({},t,{layers:t.layers.filter((l,ix)=>{const o=sel(l,ix);if(o)n++;return o})}),[],false,{})}catch(e){console.warn('strip art',e)}toBW(cv,t);return n?cv.toDataURL('image/png'):''};
+ const mk=sel=>{const cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const x=cv.getContext('2d');x.scale(cw/t.W,ch/t.H);let n=0;try{draw(x,Object.assign({},t,{layers:t.layers.filter((l,ix)=>{const o=sel(l,ix);if(o)n++;return o})}),[],false,{w:wk})}catch(e){console.warn('strip art',e)}toBW(cv,t);return n?cv.toDataURL('image/png'):''};
  const slots=t.layers.filter(l=>l.type=='slot'&&l.vis).map(l=>({i:l.rep?l.rep-1:RK.get(l),rep:!!l.rep,x:l.x,y:l.y,w:l.w,h:l.h,r:l.r||0,mask:l.mask,rad:l.rad??.15,fit:l.fit})).filter(z=>z.i>=0).sort((a,b)=>a.rep-b.rep||a.i-b.i);
  const v={W:t.W,H:t.H,below:mk((l,ix)=>l.type!='slot'&&ix<fi),above:mk((l,ix)=>l.type!='slot'&&ix>fi),slots};if(!need){SLC.k=key;SLC.v=v}return v};
 api.save=async type=>{const src=$('#prev'),c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');if(type=='jpeg'){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}x.drawImage(src,0,0);c.toBlob(b=>dl(b,'photobooth_'+Date.now()+(type=='jpeg'?'.jpg':'.png')),'image/'+type,.95)};
@@ -2597,23 +2597,25 @@ api.save=async type=>{const src=$('#prev'),c=document.createElement('canvas');c.
 const os=startFlow;
 api.classic=()=>{if(cfg.layout=='tpl')cfg.layout=prevL;save();os()};
 const useT=async t=>{normOrd(t);const n=nSl(t);await ensure(t);cur=t;if(cfg.layout!='tpl')prevL=cfg.layout;LAY.tpl={n:t.name,dpi:t.dpi,shots:n,c:1,sw:1,sh:1,pad:0,gap:0,foot:0,dbl:t.layers.some(l=>l.type=='slot'&&l.rep)?1:0};cfg.layout='tpl';bwSync()};
-api.use=async id=>{let t=TL.find(x=>x.id==id);if(!t)try{t=(await dbAll()).find(x=>x.id==id)}catch(e){}if(!t)return toast('Design not found');if(!nSl(t))return toast('This design has no photo slots');await useT(t);go('people')};
+api.use=async id=>{let t=TL.find(x=>x.id==id);if(!t)try{t=(await dbAll()).find(x=>x.id==id)}catch(e){}if(!t)return toast('Design not found');if(!nSl(t))return toast('This design has no photo slots');
+ if(t.layers.some(l=>l.dyn=='wname'||l.dyn=='wbounty')){await ensure(t);const v=await pbWantedForm({prev:S.wanted,host:$('#dlg').parentNode,draw:(cv,w)=>{const x=cv.getContext('2d');x.setTransform(cv.width/t.W,0,0,cv.height/t.H,0,0);draw(x,t,[],false,{w:w.name||w.bounty?{name:w.name||'YOUR NAME',bounty:w.bounty||'0,000,000,000'}:null})}});if(!v)return;S.wanted=v}
+ await useT(t);go('people')};
 api.tplId=()=>cur?cur.id:'';
 /* reopen: bring back the session's own design (by id; older sessions only stored its name) */
 api.restore=async(id,name)=>{await SEED;let a=[];try{a=await dbAll()}catch(e){}const t=a.find(x=>x.id==id)||a.filter(x=>x.name==name&&nSl(x)>0).sort((p,q)=>q.t-p.t)[0];if(!t||!nSl(t))return false;await useT(t);return true};
-/* the six default strips always come out black and white (design + photos) */
-const isBW=t=>!!t&&/^builtin-(receipt|film|postcard|wedding|track|tracklist)$/.test(t.id);
-const toBW=(cv,t)=>{if(!isBW(t)||!cv.width||!cv.height)return;const x=cv.getContext('2d'),d=x.getImageData(0,0,cv.width,cv.height),p=d.data,W=cv.width,k=W/t.W,R=t.layers.filter(l=>l.type=='slot'&&l.vis).map(l=>[l.x*k,l.y*k,(l.x+l.w)*k,(l.y+l.h)*k]);
+/* the default layouts always come out black and white (design + photos) */
+const isBW=t=>!!t&&/^builtin-(receipt|film|postcard|wedding|track|tracklist|exhibit|news|bill|slip|wanted)$/.test(t.id);
+const toBW=(cv,t)=>{if(!isBW(t)||!cv.width||!cv.height)return;const x=cv.getContext('2d'),d=x.getImageData(0,0,cv.width,cv.height),p=d.data,W=cv.width,k=W/t.W,R=t.layers.filter(l=>l.type=='slot'&&l.vis).map(l=>{const q=Math.abs(l.r||0)%180==90,w=q?l.h:l.w,h=q?l.w:l.h,x0=l.x+(l.w-w)/2,y0=l.y+(l.h-h)/2;return[x0*k,y0*k,(x0+w)*k,(y0+h)*k]});
  /* only the design is black and white; pixels inside the photo slots keep their color (and the chosen filter) */
  for(let i=0,j=0;i<p.length;i+=4,j++){if(R.length){const px=j%W,py=(j/W)|0;let inS=false;for(const r of R)if(px>=r[0]&&px<r[2]&&py>=r[1]&&py<r[3]){inS=true;break}if(inS)continue}let v=.299*p[i]+.587*p[i+1]+.114*p[i+2];v=v<28?0:v>232?255:v;p[i]=p[i+1]=p[i+2]=v}x.putImageData(d,0,0)};
-/* the six default strips: design is black and white, photos always stay in color */
+/* the default layouts: design is black and white, photos always stay in color */
 {const st=document.createElement('style');st.textContent='body.bwmode #filters canvas{filter:none}';document.head.appendChild(st)}
 const bwSync=()=>{try{document.body.classList.toggle('bwmode',cfg.layout=='tpl'&&isBW(cur))}catch(e){}};
-{const og=go;go=function(n){const r=og.apply(this,arguments);bwSync();return r}}
+{const og=go;go=function(n){const wp=$('#wnt');if(wp)wp.pbClose();const r=og.apply(this,arguments);bwSync();return r}}
 const oc=compose;compose=function(cv,photos,fk,rf,rm){if(cfg.layout!='tpl'||!cur)return oc(cv,photos,fk,rf,rm);
  if(Object.keys(cur.assets).some(k=>!IM[k]))ensure(cur).then(redraw);
  cv.width=cur.W;cv.height=cur.H;const hasRep=cur.layers.some(l=>l.type=='slot'&&l.rep);{let qu=null;try{qu=S&&S.qrUrl||null}catch(e){}
-  const cx=cv.getContext('2d');draw(cx,cur,photos.map(p=>p&&filtC(p,fk)),false,{rf:hasRep&&rf&&rf.length&&rm!='none'?rf:null,rm:rm||'col',qr:qu});toBW(cv,cur);
+  const cx=cv.getContext('2d');draw(cx,cur,photos.map(p=>p&&filtC(p,fk)),false,{rf:hasRep&&rf&&rf.length&&rm!='none'?rf:null,rm:rm||'col',qr:qu,w:window.pbWantedSnap||(S&&S.wanted)});toBW(cv,cur);
   /* QR code only prints where the design has a QR layer (+ QR code in the design editor). No QR layer = no QR on the output. */
 }};
 return api})();
@@ -2798,7 +2800,7 @@ return{load,draw,open,close,
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e.name!='AbortError')show()}}else show()},
  async raw(){if(!cur.raws.length)return toast('No RAW photos found');const f=[],all=(await PB.blobs(cur.id)).filter(b=>b.kind=='raw');for(const x of PB.lay(all))f.push({n:x.p.replace(/^RAW\//,''),d:new Uint8Array(await x.b.blob.arrayBuffer())});dl(PB._zip(f),fn(cur)+'_RAW.zip')},
  async reopen(){const r=cur,rs=cur.raws;if(!rs.length)return toast('No RAW photos to reopen');toast('Loading photos…');const shots=[];for(const b of rs){const c=gradeCv(await bmp(b.blob));c.__sv=1;shots.push(c)}
-  const lay0=cfg.layout;if(r.lk=='tpl'){if(!await TS.restore(r.tid,r.layout))return toast('The design "'+r.layout+'" was removed, so this session cannot be edited')}else if(r.lk&&LAY[r.lk])cfg.layout=r.lk;S={people:r.people||1,rm:'col',refs:[],shots,filter:r.filter||'none',retake:-1,sid:r.id,t:r.t,ev:r.event,ver:cur.fin?Date.now():0,lay0};close();go('filters')},
+  const lay0=cfg.layout;if(r.lk=='tpl'){if(!await TS.restore(r.tid,r.layout))return toast('The design "'+r.layout+'" was removed, so this session cannot be edited')}else if(r.lk&&LAY[r.lk])cfg.layout=r.lk;S={people:r.people||1,rm:'col',refs:[],shots,filter:r.filter||'none',retake:-1,sid:r.id,t:r.t,ev:r.event,ver:cur.fin?Date.now():0,lay0,wanted:r.w||null};close();go('filters')},
  async clearAll(){const e=$('#gEv').value,v=L.filter(r=>e=='*'||r.event==e);if(!v.length)return toast('Nothing to clear');
   if(!await ask('Are you sure? This will permanently delete '+(e=='*'?'ALL '+v.length+' session'+(v.length==1?'':'s')+' from every event':v.length+' session'+(v.length==1?'':'s')+' from "'+e+'"')+' and all their photos. This cannot be undone.'))return;
   let n=0;toast('Clearing…');for(const r of v){try{await PB.del(r.id);n++}catch(x){}}
@@ -3566,10 +3568,10 @@ const QR=(()=>{
   for(let i=0,j=0;i<n;i++,j+=4){p[j]=p[j+1]=p[j+2]=g[i];p[j+3]=255}
   sx.putImageData(im,0,0);
   const o=document.createElement('canvas');o.width=dw*k;o.height=dh*k;const ox=o.getContext('2d');ox.imageSmoothingEnabled=false;ox.drawImage(s,0,0,o.width,o.height);return o}
- const snap=()=>({shots:(S.shots||[]).slice(),filter:S.filter,refs:S.refs,rm:S.rm});
+ const snap=()=>({shots:(S.shots||[]).slice(),filter:S.filter,refs:S.refs,rm:S.rm,wanted:S.wanted});
  /* Both versions are drawn WITHOUT a QR. compose() reads S.qrUrl, so hide it while drawing (the link already exists in fast mode). */
  async function render(kind,sn){const c=document.createElement('canvas'),f=kind=='bw'?'mono':(sn.filter=='mono'?'none':sn.filter),s0=S,had=s0&&('qrUrl' in s0),u=s0&&s0.qrUrl;
-  if(s0)delete s0.qrUrl;try{compose(c,sn.shots,f,sn.refs,sn.rm)}finally{if(s0&&had)s0.qrUrl=u}
+  if(s0)delete s0.qrUrl;try{window.pbWantedSnap=sn.wanted;compose(c,sn.shots,f,sn.refs,sn.rm)}finally{window.pbWantedSnap=null;if(s0&&had)s0.qrUrl=u}
   const o=kind=='bw'?thermal203(c):c,b=await blob(o,kind=='bw'?.97:.92);if(!b||b.size<1000)throw new Error('Could not create the photo');return b}
  async function meta(c,b){return{color:{size:c.size,sha256:await sha(c)},bw:{size:b.size,sha256:await sha(b)}}}
  const note=()=>{try{typeof menuNote=='function'&&menuNote()}catch(e){}},
